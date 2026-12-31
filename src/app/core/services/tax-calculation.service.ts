@@ -1,12 +1,12 @@
 import { Injectable } from '@angular/core';
 import {
   ISR_MONTHLY_BRACKETS,
-  EMPLOYMENT_SUBSIDY_BRACKETS,
+  EMPLOYMENT_SUBSIDY_MONTHLY,
   IMSS_RATES,
-  UMA_MONTHLY_2024,
+  IMSS_MAX_BASE_UMAS,
+  UMA_MONTHLY,
   MAX_INCOME_FOR_SUBSIDY,
-  TaxBracket,
-  SubsidyBracket
+  TaxBracket
 } from '../../data/tax-tables';
 
 export interface TaxBreakdown {
@@ -45,10 +45,12 @@ export class TaxCalculationService {
 
     const isrDetails = this.calculateISR(grossSalary);
     const imss = this.calculateIMSS(grossSalary);
-    const subsidy = this.calculateEmploymentSubsidy(grossSalary);
-
-    // ISR after subsidy (cannot be negative)
-    const isrAfterSubsidy = Math.max(0, isrDetails.totalISR - subsidy);
+    // The subsidy only offsets ISR: any excess is not paid to the worker
+    const subsidy = Math.min(
+      this.calculateEmploymentSubsidy(grossSalary),
+      isrDetails.totalISR
+    );
+    const isrAfterSubsidy = isrDetails.totalISR - subsidy;
 
     const netSalary = grossSalary - isrAfterSubsidy - imss;
     const totalDeductions = isrAfterSubsidy + imss;
@@ -90,42 +92,27 @@ export class TaxCalculationService {
   }
 
   calculateIMSS(grossSalary: number): number {
-    // Calculate base for IMSS (salary above 3 UMAs for sickness/maternity surplus)
-    const threeUMAs = UMA_MONTHLY_2024 * 3;
-    const baseForSurplus = Math.max(0, grossSalary - threeUMAs);
+    // Contribution base, capped at 25 UMAs
+    const base = Math.min(grossSalary, UMA_MONTHLY * IMSS_MAX_BASE_UMAS);
 
-    // Sickness and Maternity surplus (over 3 UMAs)
-    const sicknessMaternitySurplus = baseForSurplus * IMSS_RATES.sicknessMaternitySurplus;
+    // Sickness and Maternity surplus (only on the part above 3 UMAs)
+    const surplus = Math.max(0, base - UMA_MONTHLY * 3) * IMSS_RATES.sicknessMaternitySurplus;
 
-    // Disability and Life (on total salary)
-    const disabilityLife = grossSalary * IMSS_RATES.disabilityLife;
+    // The rest applies to the whole base
+    const fullBaseRate =
+      IMSS_RATES.cashBenefits +
+      IMSS_RATES.pensionerMedical +
+      IMSS_RATES.disabilityLife +
+      IMSS_RATES.retirementUnemployment;
 
-    // Retirement and Unemployment (on total salary)
-    const retirementUnemployment = grossSalary * IMSS_RATES.retirementUnemployment;
-
-    return sicknessMaternitySurplus + disabilityLife + retirementUnemployment;
+    return surplus + base * fullBaseRate;
   }
 
   calculateEmploymentSubsidy(grossSalary: number): number {
-    // No subsidy for income above threshold
-    if (grossSalary > MAX_INCOME_FOR_SUBSIDY) {
-      return 0;
-    }
-
-    for (const bracket of EMPLOYMENT_SUBSIDY_BRACKETS) {
-      if (grossSalary >= bracket.lowerLimit && grossSalary <= bracket.upperLimit) {
-        return bracket.subsidy;
-      }
-    }
-
-    return 0;
+    return grossSalary <= MAX_INCOME_FOR_SUBSIDY ? EMPLOYMENT_SUBSIDY_MONTHLY : 0;
   }
 
   getISRBrackets(): TaxBracket[] {
     return [...ISR_MONTHLY_BRACKETS];
-  }
-
-  getSubsidyBrackets(): SubsidyBracket[] {
-    return [...EMPLOYMENT_SUBSIDY_BRACKETS];
   }
 }
