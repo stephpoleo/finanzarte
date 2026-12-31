@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
-import { IncomeSource, IncomeFrequency } from '../../models';
+import { IncomeSource, IncomeFrequency, toMonthlyAmount } from '../../models';
 import { MOCK_INCOME_SOURCES } from '../../data/mock-data';
 
 @Injectable({
@@ -13,7 +13,7 @@ export class IncomeSourceService {
   incomeSources = computed(() => this.incomeSourcesData());
 
   totalIncome = computed(() =>
-    this.incomeSourcesData().reduce((sum, s) => sum + s.amount, 0)
+    this.incomeSourcesData().reduce((sum, s) => sum + toMonthlyAmount(s), 0)
   );
 
   constructor(

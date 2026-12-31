@@ -338,8 +338,18 @@ export class HouseholdService {
       });
 
     if (error) {
+      // Already invited (even if declined before): reopen that invitation.
       if (error.message.includes('duplicate')) {
-        return { error: new Error('Ya existe una invitación para este correo') };
+        const { data: reopened, error: reopenError } = await this.supabase.client
+          .from('household_invitations')
+          .update({ status: 'pending', responded_at: null })
+          .eq('household_id', household.id)
+          .eq('invited_email', email.toLowerCase().trim())
+          .select('id');
+        if (reopenError || !reopened?.length) {
+          return { error: new Error('Ya existe una invitación para este correo') };
+        }
+        return { error: null, isRegistered };
       }
       return { error: new Error(error.message) };
     }
@@ -437,16 +447,19 @@ export class HouseholdService {
 
     if (access.mode === 'error') return { error: access.error };
 
-    const { error } = await this.supabase.client
+    const { data, error } = await this.supabase.client
       .from('households')
       .update({ expense_split_mode: mode, updated_at: new Date().toISOString() })
-      .eq('id', household.id);
+      .eq('id', household.id)
+      .select('id');
 
-    if (!error) {
-      this.householdData.set({ ...household, expense_split_mode: mode });
+    // RLS rejects an update by changing zero rows, without an error.
+    if (error || !data?.length) {
+      return { error: new Error(error?.message || 'No se pudo guardar el reparto') };
     }
 
-    return { error: error ? new Error(error.message) : null };
+    this.householdData.set({ ...household, expense_split_mode: mode });
+    return { error: null };
   }
 
   async leaveHousehold(): Promise<{ error: Error | null }> {
@@ -468,7 +481,8 @@ export class HouseholdService {
 
     if (access.mode === 'error') return { error: access.error };
 
-    // Remove membership (CASCADE will clean shared_expenses)
+    // Remove membership. A database trigger stops sharing this user's expenses
+    // and deletes the household once it is empty.
     const { error } = await this.supabase.client
       .from('household_members')
       .delete()
@@ -476,12 +490,6 @@ export class HouseholdService {
       .eq('user_id', access.userId);
 
     if (error) return { error: new Error(error.message) };
-
-    // If owner and last member, delete household
-    const remainingMembers = this.membersData().filter(m => m.user_id !== access.userId);
-    if (remainingMembers.length === 0) {
-      await this.supabase.client.from('households').delete().eq('id', household.id);
-    }
 
     this.householdData.set(null);
     this.membersData.set([]);

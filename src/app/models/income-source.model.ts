@@ -18,3 +18,9 @@ export const INCOME_FREQUENCIES: { value: IncomeFrequency; label: string; multip
   { value: 'weekly', label: 'Semanal', multiplier: 4.33 },
   { value: 'annual', label: 'Anual', multiplier: 1/12 }
 ];
+
+/** Monthly equivalent of an income source. Keep in sync with monthly_income_amount in SQL. */
+export function toMonthlyAmount(source: Pick<IncomeSource, 'amount' | 'frequency'>): number {
+  const multiplier = INCOME_FREQUENCIES.find(f => f.value === source.frequency)?.multiplier ?? 1;
+  return source.amount * multiplier;
+}

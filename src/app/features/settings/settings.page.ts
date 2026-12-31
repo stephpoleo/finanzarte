@@ -609,7 +609,15 @@ export class SettingsPage implements OnInit {
   }
 
   async updateSplitMode(mode: ExpenseSplitMode): Promise<void> {
-    await this.household.updateSplitMode(mode);
+    const { error } = await this.household.updateSplitMode(mode);
+    if (error) {
+      const toast = await this.toastController.create({
+        message: 'No se pudo guardar el reparto. Intenta de nuevo.',
+        duration: 2500,
+        color: 'danger'
+      });
+      await toast.present();
+    }
   }
 
   async leaveHousehold(): Promise<void> {

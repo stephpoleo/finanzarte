@@ -9,6 +9,10 @@ export class SupabaseService {
   private supabase: SupabaseClient | null = null;
   private _isConfigured = false;
 
+  /** True when the app was opened from a password recovery email. Read before
+   *  createClient, which consumes and clears the URL hash. */
+  readonly openedFromRecovery = new URLSearchParams(window.location.hash.slice(1)).get('type') === 'recovery';
+
   constructor() {
     this.initClient();
   }

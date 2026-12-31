@@ -17,6 +17,8 @@ export class AuthService {
   session = computed(() => this.currentSession());
   isAuthenticated = computed(() => !!this.currentUser());
   isInitialized = computed(() => this.initialized());
+  /** The user arrived from a recovery email and has not set a new password yet. */
+  mustResetPassword = signal(false);
   isDevMode = computed(() => (environment as any).devMode === true);
 
   private initPromise: Promise<void>;
@@ -25,6 +27,7 @@ export class AuthService {
     private supabase: SupabaseService,
     private router: Router
   ) {
+    this.mustResetPassword.set(this.supabase.openedFromRecovery);
     this.initPromise = this.initializeAuth();
   }
 
@@ -159,13 +162,30 @@ export class AuthService {
 
     try {
       const { error } = await this.supabase.client.auth.resetPasswordForEmail(email, {
-        redirectTo: window.location.origin + '/auth/login'
+        redirectTo: this.resetRedirectUrl
       });
       return { error };
     } catch (err: any) {
       // Fallback: direct REST API
       return this.resetPasswordDirect(email);
     }
+  }
+
+  async updatePassword(password: string): Promise<{ error: AuthError | null }> {
+    if (!(environment as any).devMode) {
+      try {
+        const { error } = await this.supabase.client.auth.updateUser({ password });
+        if (error) return { error };
+      } catch (err: any) {
+        return { error: { message: 'No se pudo conectar al servidor. Verifica tu conexión a internet.', status: 0 } as AuthError };
+      }
+    }
+    this.mustResetPassword.set(false);
+    return { error: null };
+  }
+
+  private get resetRedirectUrl(): string {
+    return window.location.origin + '/auth/reset-password';
   }
 
   // --- Direct REST API fallbacks for mobile compatibility ---
@@ -244,7 +264,7 @@ export class AuthService {
 
   private async resetPasswordDirect(email: string): Promise<{ error: AuthError | null }> {
     try {
-      const response = await fetch(`${environment.supabase.url}/auth/v1/recover`, {
+      const response = await fetch(`${environment.supabase.url}/auth/v1/recover?redirect_to=${encodeURIComponent(this.resetRedirectUrl)}`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
