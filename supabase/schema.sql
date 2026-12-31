@@ -442,7 +442,7 @@ CREATE TRIGGER on_auth_user_created_settings
 -- =====================================================
 
 -- View for total expenses by type
-CREATE OR REPLACE VIEW user_expense_totals AS
+CREATE OR REPLACE VIEW user_expense_totals WITH (security_invoker = true) AS
 SELECT
   user_id,
   type,
@@ -452,7 +452,7 @@ FROM expenses
 GROUP BY user_id, type;
 
 -- View for total income
-CREATE OR REPLACE VIEW user_income_totals AS
+CREATE OR REPLACE VIEW user_income_totals WITH (security_invoker = true) AS
 SELECT
   user_id,
   SUM(amount) as total_income,
@@ -461,7 +461,7 @@ FROM income_sources
 GROUP BY user_id;
 
 -- View for savings goal progress
-CREATE OR REPLACE VIEW savings_goal_progress AS
+CREATE OR REPLACE VIEW savings_goal_progress WITH (security_invoker = true) AS
 SELECT
   sg.id,
   sg.user_id,
@@ -478,7 +478,7 @@ SELECT
 FROM savings_goals sg;
 
 -- View for investment portfolio summary
-CREATE OR REPLACE VIEW user_investment_summary AS
+CREATE OR REPLACE VIEW user_investment_summary WITH (security_invoker = true) AS
 SELECT
   user_id,
   type,
@@ -489,7 +489,7 @@ FROM investments
 GROUP BY user_id, type;
 
 -- View for total portfolio by risk level
-CREATE OR REPLACE VIEW user_portfolio_risk AS
+CREATE OR REPLACE VIEW user_portfolio_risk WITH (security_invoker = true) AS
 SELECT
   user_id,
   CASE
@@ -520,7 +520,7 @@ BEGIN
 
   RETURN total_income - total_expenses;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY INVOKER;
 
 -- Function to update savings goal current_amount when deposit is added
 CREATE OR REPLACE FUNCTION update_goal_on_deposit()
@@ -705,7 +705,7 @@ CREATE POLICY "Users can delete own cetes allocation" ON emergency_cetes_allocat
 CREATE INDEX IF NOT EXISTS idx_emergency_cetes_allocation_user_id ON emergency_cetes_allocation(user_id);
 
 -- View for emergency fund distribution summary
-CREATE OR REPLACE VIEW emergency_fund_distribution AS
+CREATE OR REPLACE VIEW emergency_fund_distribution WITH (security_invoker = true) AS
 SELECT
   u.user_id,
   COALESCE(SUM(esa.amount), 0) as total_sofipo,
@@ -809,8 +809,36 @@ CREATE INDEX IF NOT EXISTS idx_shared_expenses_expense_id ON shared_expenses(exp
 -- =====================================================
 CREATE OR REPLACE FUNCTION get_user_household_id(p_user_id UUID)
 RETURNS UUID AS $$
-  SELECT household_id FROM household_members WHERE user_id = p_user_id LIMIT 1;
-$$ LANGUAGE sql SECURITY DEFINER STABLE;
+  SELECT household_id FROM public.household_members
+  WHERE user_id = p_user_id AND user_id = auth.uid() LIMIT 1;
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
+
+CREATE OR REPLACE FUNCTION can_claim_household(p_household_id UUID)
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.households h
+    WHERE h.id = p_household_id AND h.created_by = auth.uid()
+  ) AND NOT EXISTS (
+    SELECT 1 FROM public.household_members hm WHERE hm.household_id = p_household_id
+  );
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
+
+CREATE OR REPLACE FUNCTION owns_expense(p_expense_id UUID)
+RETURNS BOOLEAN AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.expenses e WHERE e.id = p_expense_id AND e.user_id = auth.uid()
+  );
+$$ LANGUAGE sql SECURITY DEFINER STABLE SET search_path = '';
+
+CREATE OR REPLACE FUNCTION monthly_income_amount(p_amount DECIMAL, p_frequency TEXT)
+RETURNS DECIMAL AS $$
+  SELECT CASE p_frequency
+    WHEN 'biweekly' THEN p_amount * 2
+    WHEN 'weekly' THEN p_amount * 4.33
+    WHEN 'annual' THEN p_amount / 12
+    ELSE p_amount
+  END;
+$$ LANGUAGE sql IMMUTABLE SET search_path = '';
 
 -- =====================================================
 -- HOUSEHOLD RLS POLICIES
@@ -826,28 +854,19 @@ CREATE POLICY "Household members can view" ON households
   );
 
 DROP POLICY IF EXISTS "Household owner can update" ON households;
-CREATE POLICY "Household owner can update" ON households
-  FOR UPDATE USING (
-    id = get_user_household_id(auth.uid())
-    AND EXISTS (
-      SELECT 1 FROM household_members hm
-      WHERE hm.household_id = id AND hm.user_id = auth.uid() AND hm.role = 'owner'
-    )
-  );
+DROP POLICY IF EXISTS "Household members can update" ON households;
+CREATE POLICY "Household members can update" ON households
+  FOR UPDATE USING (id = get_user_household_id(auth.uid()));
+REVOKE UPDATE ON households FROM anon, authenticated;
+GRANT UPDATE (name, expense_split_mode, updated_at) ON households TO authenticated;
 
 DROP POLICY IF EXISTS "Household owner can delete" ON households;
 CREATE POLICY "Household owner can delete" ON households
-  FOR DELETE USING (
-    id = get_user_household_id(auth.uid())
-    AND EXISTS (
-      SELECT 1 FROM household_members hm
-      WHERE hm.household_id = id AND hm.user_id = auth.uid() AND hm.role = 'owner'
-    )
-  );
+  FOR DELETE USING (can_claim_household(id));
 
 DROP POLICY IF EXISTS "Authenticated users can create households" ON households;
 CREATE POLICY "Authenticated users can create households" ON households
-  FOR INSERT TO authenticated WITH CHECK (true);
+  FOR INSERT TO authenticated WITH CHECK (created_by = auth.uid());
 
 -- Household Members policies (use get_user_household_id to avoid recursion)
 DROP POLICY IF EXISTS "Members can view household members" ON household_members;
@@ -858,7 +877,9 @@ CREATE POLICY "Members can view household members" ON household_members
 
 DROP POLICY IF EXISTS "Users can insert own membership" ON household_members;
 CREATE POLICY "Users can insert own membership" ON household_members
-  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+  FOR INSERT TO authenticated WITH CHECK (
+    user_id = auth.uid() AND can_claim_household(household_id)
+  );
 
 DROP POLICY IF EXISTS "Users can delete own membership" ON household_members;
 CREATE POLICY "Users can delete own membership" ON household_members
@@ -871,21 +892,35 @@ CREATE POLICY "Creators can view own invitations" ON household_invitations
 
 DROP POLICY IF EXISTS "Invited users can view invitations" ON household_invitations;
 CREATE POLICY "Invited users can view invitations" ON household_invitations
-  FOR SELECT USING (invited_user_id = auth.uid());
+  FOR SELECT TO authenticated USING (
+    invited_user_id = auth.uid()
+    OR lower(invited_email) = lower(auth.jwt() ->> 'email')
+  );
 
 DROP POLICY IF EXISTS "Members can create invitations" ON household_invitations;
 CREATE POLICY "Members can create invitations" ON household_invitations
   FOR INSERT TO authenticated WITH CHECK (
-    household_id = get_user_household_id(auth.uid())
+    invited_by = auth.uid()
+    AND household_id = get_user_household_id(auth.uid())
   );
 
 DROP POLICY IF EXISTS "Creators can cancel invitations" ON household_invitations;
 CREATE POLICY "Creators can cancel invitations" ON household_invitations
-  FOR UPDATE USING (invited_by = auth.uid());
+  FOR UPDATE TO authenticated USING (
+    invited_by = auth.uid() AND household_id = get_user_household_id(auth.uid())
+  ) WITH CHECK (status IN ('pending', 'cancelled'));
 
 DROP POLICY IF EXISTS "Invited users can respond to invitations" ON household_invitations;
 CREATE POLICY "Invited users can respond to invitations" ON household_invitations
-  FOR UPDATE USING (invited_user_id = auth.uid());
+  FOR UPDATE TO authenticated USING (
+    status = 'pending'
+    AND (
+      invited_user_id = auth.uid()
+      OR lower(invited_email) = lower(auth.jwt() ->> 'email')
+    )
+  ) WITH CHECK (status = 'declined');
+REVOKE UPDATE ON household_invitations FROM anon, authenticated;
+GRANT UPDATE (status, responded_at) ON household_invitations TO authenticated;
 
 -- Shared Expenses policies (use get_user_household_id to avoid recursion)
 DROP POLICY IF EXISTS "Household members can view shared expenses" ON shared_expenses;
@@ -896,7 +931,11 @@ CREATE POLICY "Household members can view shared expenses" ON shared_expenses
 
 DROP POLICY IF EXISTS "Users can mark own expenses as shared" ON shared_expenses;
 CREATE POLICY "Users can mark own expenses as shared" ON shared_expenses
-  FOR INSERT TO authenticated WITH CHECK (user_id = auth.uid());
+  FOR INSERT TO authenticated WITH CHECK (
+    user_id = auth.uid()
+    AND household_id = get_user_household_id(auth.uid())
+    AND owns_expense(expense_id)
+  );
 
 DROP POLICY IF EXISTS "Users can unmark own shared expenses" ON shared_expenses;
 CREATE POLICY "Users can unmark own shared expenses" ON shared_expenses
@@ -921,6 +960,8 @@ CREATE OR REPLACE FUNCTION get_user_id_by_email(p_email TEXT)
 RETURNS UUID AS $$
   SELECT id FROM auth.users WHERE email = lower(trim(p_email)) LIMIT 1;
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
+REVOKE EXECUTE ON FUNCTION get_user_id_by_email(TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION get_user_id_by_email(TEXT) TO authenticated;
 
 -- Function to get household income summary (SECURITY DEFINER to bypass RLS)
 CREATE OR REPLACE FUNCTION get_household_income_summary(p_household_id UUID)
@@ -928,7 +969,7 @@ RETURNS TABLE(user_id UUID, full_name TEXT, total_income DECIMAL) AS $$
 BEGIN
   -- Validate caller is a member of this household
   IF NOT EXISTS (
-    SELECT 1 FROM household_members hm
+    SELECT 1 FROM public.household_members hm
     WHERE hm.household_id = p_household_id AND hm.user_id = auth.uid()
   ) THEN
     RAISE EXCEPTION 'Not a member of this household';
@@ -938,60 +979,85 @@ BEGIN
   SELECT
     hm.user_id,
     COALESCE(p.full_name, 'Sin nombre') AS full_name,
-    COALESCE(SUM(i.amount), 0) AS total_income
-  FROM household_members hm
-  LEFT JOIN profiles p ON p.id = hm.user_id
-  LEFT JOIN income_sources i ON i.user_id = hm.user_id
+    COALESCE(SUM(public.monthly_income_amount(i.amount, i.frequency)), 0) AS total_income
+  FROM public.household_members hm
+  LEFT JOIN public.profiles p ON p.id = hm.user_id
+  LEFT JOIN public.income_sources i ON i.user_id = hm.user_id
   WHERE hm.household_id = p_household_id
   GROUP BY hm.user_id, p.full_name;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
 
 -- Function to accept a household invitation
 CREATE OR REPLACE FUNCTION accept_household_invitation(p_invitation_id UUID, p_user_id UUID)
 RETURNS VOID AS $$
 DECLARE
-  v_invitation household_invitations%ROWTYPE;
+  v_invitation public.household_invitations%ROWTYPE;
   v_member_count INTEGER;
 BEGIN
-  -- Get invitation
+  IF auth.uid() IS NULL OR p_user_id IS DISTINCT FROM auth.uid() THEN
+    RAISE EXCEPTION 'Inicia sesión para aceptar la invitación';
+  END IF;
+
   SELECT * INTO v_invitation
-  FROM household_invitations
-  WHERE id = p_invitation_id AND status = 'pending';
+  FROM public.household_invitations
+  WHERE id = p_invitation_id
+    AND status = 'pending'
+    AND (
+      invited_user_id = auth.uid()
+      OR lower(invited_email) = lower(auth.jwt() ->> 'email')
+    )
+  FOR UPDATE;
 
   IF NOT FOUND THEN
-    RAISE EXCEPTION 'Invitation not found or already responded';
+    RAISE EXCEPTION 'La invitación no existe o ya fue respondida';
   END IF;
 
-  -- Verify the user is the invited user
-  IF v_invitation.invited_user_id IS NOT NULL AND v_invitation.invited_user_id != p_user_id THEN
-    RAISE EXCEPTION 'This invitation is not for you';
+  IF EXISTS (SELECT 1 FROM public.household_members WHERE user_id = auth.uid()) THEN
+    RAISE EXCEPTION 'Ya perteneces a un hogar';
   END IF;
 
-  -- Check user is not already in a household
-  IF EXISTS (SELECT 1 FROM household_members WHERE user_id = p_user_id) THEN
-    RAISE EXCEPTION 'Already in a household';
-  END IF;
-
-  -- Check household doesn't already have 2 members (MVP limit)
+  -- Bloquea el hogar para que dos personas no entren a la vez.
+  PERFORM 1 FROM public.households WHERE id = v_invitation.household_id FOR UPDATE;
   SELECT COUNT(*) INTO v_member_count
-  FROM household_members
-  WHERE household_id = v_invitation.household_id;
+  FROM public.household_members WHERE household_id = v_invitation.household_id;
 
   IF v_member_count >= 2 THEN
-    RAISE EXCEPTION 'Household already has maximum members';
+    RAISE EXCEPTION 'Este hogar ya tiene dos personas';
   END IF;
 
-  -- Add member
-  INSERT INTO household_members (household_id, user_id, role)
-  VALUES (v_invitation.household_id, p_user_id, 'member');
+  INSERT INTO public.household_members (household_id, user_id, role)
+  VALUES (v_invitation.household_id, auth.uid(), 'member');
 
-  -- Update invitation status
-  UPDATE household_invitations
-  SET status = 'accepted', responded_at = NOW(), invited_user_id = p_user_id
+  UPDATE public.household_invitations
+  SET status = 'accepted', responded_at = NOW(), invited_user_id = auth.uid()
   WHERE id = p_invitation_id;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+-- Al salir se deja de compartir, y un hogar vacío se elimina.
+CREATE OR REPLACE FUNCTION cleanup_after_member_leaves()
+RETURNS TRIGGER AS $$
+BEGIN
+  DELETE FROM public.shared_expenses
+  WHERE household_id = OLD.household_id AND user_id = OLD.user_id;
+
+  UPDATE public.savings_goals SET household_id = NULL
+  WHERE household_id = OLD.household_id AND user_id = OLD.user_id;
+
+  DELETE FROM public.households h
+  WHERE h.id = OLD.household_id
+    AND NOT EXISTS (
+      SELECT 1 FROM public.household_members hm WHERE hm.household_id = h.id
+    );
+  RETURN NULL;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+DROP TRIGGER IF EXISTS on_household_member_removed ON household_members;
+CREATE TRIGGER on_household_member_removed
+  AFTER DELETE ON household_members
+  FOR EACH ROW EXECUTE FUNCTION cleanup_after_member_leaves();
 
 -- =====================================================
 -- MIGRATION HELPERS (run only if updating existing DB)

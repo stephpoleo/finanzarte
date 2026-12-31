@@ -10,6 +10,10 @@ export const authGuard: CanActivateFn = async () => {
   await auth.waitForInit();
 
   if (auth.isAuthenticated()) {
+    // Supabase falls back to the site root when the redirect URL is not allowed.
+    if (auth.mustResetPassword()) {
+      return router.createUrlTree(['/auth/reset-password']);
+    }
     return true;
   }
 
