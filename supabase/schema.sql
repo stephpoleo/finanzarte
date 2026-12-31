@@ -321,6 +321,34 @@ CREATE INDEX IF NOT EXISTS idx_short_term_goals_user_id ON short_term_goals(user
 CREATE INDEX IF NOT EXISTS idx_short_term_goals_deadline ON short_term_goals(deadline);
 
 -- =====================================================
+-- CANCELLABLE EXPENSES TABLE
+-- Plan B: expenses to cut in an emergency
+-- =====================================================
+CREATE TABLE IF NOT EXISTS cancellable_expenses (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  name TEXT NOT NULL,
+  monthly_cost DECIMAL(12,2) NOT NULL,
+  category TEXT CHECK (category IN ('subscription', 'membership', 'service', 'insurance', 'other')) NOT NULL,
+  priority TEXT CHECK (priority IN ('immediate', 'wait_1_month', 'wait_3_months', 'last_resort')) NOT NULL,
+  cancellation_instructions TEXT,
+  contact_info TEXT,
+  notes TEXT,
+  renewal_date DATE,
+  renewal_frequency TEXT CHECK (renewal_frequency IN ('monthly', 'quarterly', 'biannual', 'annual')),
+  created_at TIMESTAMPTZ DEFAULT NOW(),
+  updated_at TIMESTAMPTZ DEFAULT NOW()
+);
+
+ALTER TABLE cancellable_expenses ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "Users can manage own cancellable expenses" ON cancellable_expenses;
+CREATE POLICY "Users can manage own cancellable expenses" ON cancellable_expenses
+  FOR ALL TO authenticated USING (auth.uid() = user_id) WITH CHECK (auth.uid() = user_id);
+
+CREATE INDEX IF NOT EXISTS idx_cancellable_expenses_user_id ON cancellable_expenses(user_id);
+
+-- =====================================================
 -- INVESTMENTS TABLE
 -- User investment portfolio
 -- =====================================================
