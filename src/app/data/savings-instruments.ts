@@ -3,15 +3,14 @@
  * Information about SOFIPOs and CETES for emergency fund allocation
  */
 
-// UMA (Unidad de Medida y Actualización) 2024
-// Source: DOF (Diario Oficial de la Federación)
-export const UMA_DAILY_2026 = 117.31; // MXN
-export const UMA_ANNUAL_2026 = UMA_DAILY_2026 * 365; // ~$42,821 MXN
+import { UMA_DAILY } from './tax-tables';
+
+export const UMA_ANNUAL = UMA_DAILY * 365;
 
 // SAT tax-exempt limit for interest income from SOFIPOs
 // Interest earnings up to 5 annual UMAs are exempt from ISR
 export const TAX_EXEMPT_UMAS = 5;
-export const TAX_EXEMPT_LIMIT = UMA_ANNUAL_2026 * TAX_EXEMPT_UMAS; // ~$214,105 MXN
+export const TAX_EXEMPT_LIMIT = UMA_ANNUAL * TAX_EXEMPT_UMAS;
 
 export interface SavingsInstrument {
   id: string;

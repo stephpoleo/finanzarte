@@ -26,6 +26,7 @@ import { addIcons } from 'ionicons';
 import { calculatorOutline, checkmarkCircleOutline, informationCircleOutline } from 'ionicons/icons';
 import { ProfileService } from '../../core/services/profile.service';
 import { TaxCalculationService, TaxBreakdown } from '../../core/services/tax-calculation.service';
+import { TAX_YEAR } from '../../data/tax-tables';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
 
@@ -121,7 +122,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
               <ion-item>
                 <ion-label>
                   ISR (Impuesto sobre la Renta)
-                  <p class="item-note">Según tablas SAT 2024</p>
+                  <p class="item-note">Según tablas SAT {{ taxYear }}</p>
                 </ion-label>
                 <ion-text slot="end" class="amount negative">
                   -{{ breakdown()!.isr | currencyMxn }}
@@ -178,7 +179,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
             <div class="info-content">
               <ion-icon name="information-circle-outline" color="primary"></ion-icon>
               <div>
-                <p><strong>Nota:</strong> Este cálculo es una estimación basada en las tablas oficiales del SAT para 2024. El cálculo real puede variar según tu situación fiscal específica, deducciones personales y otros factores.</p>
+                <p><strong>Nota:</strong> Este cálculo es una estimación basada en las tablas oficiales del SAT para {{ taxYear }}. El cálculo real puede variar según tu situación fiscal específica, deducciones personales y otros factores.</p>
               </div>
             </div>
           </ion-card-content>
@@ -297,6 +298,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
   `]
 })
 export class SalaryPage implements OnInit {
+  readonly taxYear = TAX_YEAR;
   grossSalary: number = 0;
   breakdown = signal<TaxBreakdown | null>(null);
   isSaving = signal(false);

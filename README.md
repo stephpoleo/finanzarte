@@ -91,7 +91,7 @@ Con `devMode: true` en `environment.ts`:
 - **Inversiones** — Portafolio con Rule of 110, rendimientos por tipo
 - **Retiro** — Proyecciones con interés compuesto
 - **Finanzas en Pareja** — Vincular cuentas, gastos compartidos (proporcional o 50/50), ingreso combinado
-- **Calculadora fiscal** — ISR 2024, IMSS, subsidio al empleo
+- **Calculadora fiscal** — ISR, IMSS, subsidio al empleo
 
 ## Base de Datos
 
