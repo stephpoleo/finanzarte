@@ -1042,8 +1042,10 @@ BEGIN
   DELETE FROM public.shared_expenses
   WHERE household_id = OLD.household_id AND user_id = OLD.user_id;
 
-  UPDATE public.savings_goals SET household_id = NULL
-  WHERE household_id = OLD.household_id AND user_id = OLD.user_id;
+  IF to_regclass('public.savings_goals') IS NOT NULL THEN
+    UPDATE public.savings_goals SET household_id = NULL
+    WHERE household_id = OLD.household_id AND user_id = OLD.user_id;
+  END IF;
 
   DELETE FROM public.households h
   WHERE h.id = OLD.household_id
