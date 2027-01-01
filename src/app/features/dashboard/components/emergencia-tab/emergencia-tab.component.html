@@ -413,7 +413,7 @@
 
     <!-- SOFIPOs Carousel -->
     <div class="card sofipos-card">
-      <h3 class="card-title">SOFIPOs Populares</h3>
+      <h3 class="card-title">SOFIPOs y bancos populares</h3>
       @if (ratesLoading) {
         <div class="loading-indicator">Cargando tasas...</div>
       } @else {
@@ -429,6 +429,7 @@
                 <span class="rate-period">GAT Nominal</span>
               </div>
               <span class="sofipo-term">Flexible</span>
+              <span class="sofipo-protection">{{ protectionLabel(sofipo.nombre) }}</span>
             </div>
           }
         </div>
@@ -438,12 +439,14 @@
           </span>
         </div>
       }
-      <div class="instrument-footer">
-        <span class="ipab-badge">
-          <ion-icon aria-hidden="true" name="shield-checkmark-outline"></ion-icon>
-          Protegido por IPAB
+      <p class="protection-note">
+        <ion-icon aria-hidden="true" name="information-circle-outline"></ion-icon>
+        <span>
+          El seguro cambia según la institución. En bancos, el IPAB cubre hasta 400,000 UDIS;
+          en sofipos, el Fondo de Protección cubre hasta 25,000 UDIS. Es por persona y por
+          institución (la UDI sube con la inflación). Confírmalo antes de depositar.
         </span>
-      </div>
+      </p>
     </div>
 
     <!-- CETES Info -->

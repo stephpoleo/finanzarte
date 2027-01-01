@@ -48,6 +48,7 @@ import {
   SOFIPO_TAX_EXEMPT_LIMIT
 } from '../../../../models';
 import { TAX_EXEMPT_LIMIT } from '../../../../data/savings-instruments';
+import { PROTECTION_LABEL, depositProtection } from '../../../../data/deposit-protection';
 
 interface EmergencyMilestone {
   label: string;
@@ -354,6 +355,10 @@ export class EmergenciaTabComponent implements OnInit {
 
   toggleEmergencyTips(): void {
     this.emergencyTipsExpanded = !this.emergencyTipsExpanded;
+  }
+
+  protectionLabel(name: string): string {
+    return PROTECTION_LABEL[depositProtection(name)];
   }
 
   // Check if a SOFIPO has the best rate
