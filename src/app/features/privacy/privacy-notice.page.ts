@@ -24,7 +24,8 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
     </ion-header>
 
     <ion-content class="ion-padding">
-      <article>
+      <!-- Focusable so the keyboard can scroll it -->
+      <article tabindex="0">
         <h1>Aviso de privacidad integral</h1>
         <p>Última actualización: {{ date }}</p>
 
@@ -112,12 +113,21 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
     </ion-content>
   `,
   styles: [`
+    ion-content {
+      --background: var(--ion-background-color, #ffffff);
+      color: var(--ion-text-color, #1f2937);
+    }
+
     article {
       max-width: 640px;
       margin: 0 auto;
       padding-bottom: 48px;
       line-height: 1.55;
       overflow-wrap: anywhere;
+    }
+
+    article:focus:not(:focus-visible) {
+      outline: none;
     }
 
     h1 {

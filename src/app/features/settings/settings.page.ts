@@ -351,7 +351,8 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .privacy-hint {
       margin: 0 0 12px;
-      color: #4b5563;
+      color: var(--ion-text-color, #1f2937);
+      opacity: 0.8;
       font-size: 0.875rem;
     }
 

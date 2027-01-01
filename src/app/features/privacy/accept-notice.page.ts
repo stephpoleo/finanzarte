@@ -38,6 +38,21 @@ import { ConsentFieldsComponent } from './consent-fields.component';
     </ion-content>
   `,
   styles: [`
+    ion-content {
+      --background: var(--ion-background-color, #ffffff);
+      --consent-text: var(--ion-text-color, #1f2937);
+      --consent-box: var(--ion-background-color, #ffffff);
+      --error: #b91c1c;
+      color: var(--consent-text);
+    }
+
+    @media (prefers-color-scheme: dark) {
+      ion-content {
+        --consent-link: #93a5ff;
+        --error: #ff7a85;
+      }
+    }
+
     main {
       max-width: 480px;
       margin: 0 auto;
@@ -58,11 +73,11 @@ import { ConsentFieldsComponent } from './consent-fields.component';
     .decline {
       margin: 28px 0 8px;
       font-size: 0.875rem;
-      color: #4b5563;
+      opacity: 0.85;
     }
 
     .error {
-      color: #b91c1c;
+      color: var(--error);
       font-size: 0.875rem;
     }
 
