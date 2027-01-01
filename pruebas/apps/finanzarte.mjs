@@ -179,8 +179,36 @@ try {
     return hasta(() => ana.p.locator('app-expense-form ion-toggle').last().isVisible(), 4000);
   });
 
+  // 500 personales + 60% de 11,000 compartidos. Las listas suman 10,500 con precios completos.
+  await paso('El inicio explica por qué el total no es la suma de las listas', async () => {
+    await ana.abrir('/dashboard');
+    await ana.ve('Tu parte de lo compartido');
+    const total = await ana.p.locator('.expense-card .expense-amount').innerText();
+    const desglose = await ana.p.locator('.expense-breakdown').innerText();
+    await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).click();
+    await ana.foto('5-desglose-de-gastos');
+    const fijos = await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).innerText();
+    return total.includes('7,100') && ['$500', '6,600', '60% de', '11,000', 'no coinciden'].every((t) => desglose.includes(t))
+      && fijos.includes('10,500') && (await ana.ve('Te toca $6,000'));
+  });
+  await paso('Borrar un gasto pide confirmación, y cancelar lo conserva', async () => {
+    await pool.query(`insert into expenses (user_id, name, amount, type, category) values ($1, 'Por borrar', 10, 'fixed', 'other')`, [ana.id]);
+    const existe = async () => (await gastos()).some((g) => g.name === 'Por borrar');
+    await ana.abrir('/dashboard');
+    await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).click();
+    const responder = async (texto) => {
+      await ana.p.getByLabel('Borrar Por borrar').click();
+      await ana.p.locator('ion-alert button', { hasText: texto }).click();
+      await ana.p.locator('ion-alert').waitFor({ state: 'detached' });
+    };
+    await responder('Cancelar');
+    await ana.p.waitForTimeout(500);
+    if (!(await existe())) return false;
+    await responder('Borrar');
+    return hasta(async () => !(await existe()));
+  });
   await paso('Reparto proporcional: 6,600 y 4,400', async () => (await ana.miParte()).includes('6,600') && (await beto.miParte()).includes('4,400'));
-  await ana.foto('5-reparto');
+  await ana.foto('6-reparto');
   await paso('Reparto 50/50: 5,500 para cada quien', async () => {
     await ana.p.getByText('50/50', { exact: true }).first().click();
     await ana.ve('5,500');

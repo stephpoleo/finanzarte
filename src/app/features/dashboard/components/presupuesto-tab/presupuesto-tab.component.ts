@@ -55,6 +55,7 @@ interface ChartSegment {
   dashArray: string;
   offset: number;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-presupuesto-tab',
@@ -123,7 +124,8 @@ export class PresupuestoTabComponent implements OnInit {
     public savingsGoals: SavingsGoalService,
     public userSettings: UserSettingsService,
     public household: HouseholdService,
-    public debts: DebtService
+    public debts: DebtService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       cashOutline,
@@ -266,6 +268,15 @@ export class PresupuestoTabComponent implements OnInit {
     return total;
   }
 
+  get hasSharedExpenses(): boolean {
+    return this.sharedExpenses.length > 0 || this.partnerSharedExpenses.length > 0;
+  }
+
+  /** The total differs from the lists below it as soon as something is shared or owed. */
+  get showExpenseBreakdown(): boolean {
+    return this.hasSharedExpenses || this.debts.totalMinimumPayment() > 0;
+  }
+
   get splitModeLabel(): string {
     return this.household.splitMode() === 'proportional' ? 'Proporcional' : '50/50';
   }
@@ -387,9 +398,12 @@ export class PresupuestoTabComponent implements OnInit {
     this.editIncome = { name: '', amount: 0, frequency: 'monthly' };
   }
 
-  async deleteIncome(id: string): Promise<void> {
-    await this.incomeSources.deleteIncomeSource(id);
-    this.syncEmergencySettings();
+  async deleteIncome(income: IncomeSource): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: income.name,
+      action: () => this.incomeSources.deleteIncomeSource(income.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getFrequencyLabel(frequency: IncomeFrequency): string {
@@ -454,9 +468,15 @@ export class PresupuestoTabComponent implements OnInit {
     this.editExpense = { name: '', amount: 0, type: 'fixed', category: 'rent' };
   }
 
-  async deleteExpense(id: string): Promise<void> {
-    await this.expenses.deleteExpense(id);
-    this.syncEmergencySettings();
+  async deleteExpense(expense: Expense): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: expense.name,
+      detail: this.household.isSharedExpense(expense.id)
+        ? 'Es un gasto compartido: tu pareja también dejará de verlo. No se puede deshacer.'
+        : undefined,
+      action: () => this.expenses.deleteExpense(expense.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getCategoryIcon(category: ExpenseCategory): string {

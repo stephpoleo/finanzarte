@@ -77,7 +77,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
       <ion-card>
         <ion-card-content>
           <div class="section-header">
-            <ion-icon name="person-outline" color="primary"></ion-icon>
+            <ion-icon aria-hidden="true" name="person-outline" color="primary"></ion-icon>
             <h3>Perfil</h3>
           </div>
 
@@ -86,6 +86,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
               <ion-label position="stacked">Nombre</ion-label>
               <ion-input
                 type="text"
+                aria-label="Nombre"
                 [(ngModel)]="fullName"
                 placeholder="Tu nombre"
               ></ion-input>
@@ -95,6 +96,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
               <ion-label position="stacked">Correo electrónico</ion-label>
               <ion-input
                 type="email"
+                aria-label="Correo electrónico"
                 [value]="auth.user()?.email"
                 readonly
               ></ion-input>
@@ -116,7 +118,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
       <ion-card>
         <ion-card-content>
           <div class="section-header">
-            <ion-icon name="home-outline" color="primary"></ion-icon>
+            <ion-icon aria-hidden="true" name="home-outline" color="primary"></ion-icon>
             <h3>Hogar</h3>
           </div>
 
@@ -132,7 +134,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
             <div class="household-empty">
               <p class="household-desc">Vincula tu cuenta con tu pareja para ver ingresos combinados y distribuir gastos compartidos.</p>
               <ion-button expand="block" fill="outline" (click)="createHousehold()">
-                <ion-icon name="add-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="add-outline" slot="start"></ion-icon>
                 Crear hogar
               </ion-button>
 
@@ -146,11 +148,11 @@ import { ExpenseSplitMode } from '../../models/household.model';
                         <span class="invitation-household">te invitó a "{{ inv.household_name || 'Hogar' }}"</span>
                       </div>
                       <div class="invitation-actions">
-                        <ion-button size="small" color="success" (click)="acceptInvitation(inv.id)">
-                          <ion-icon name="checkmark-outline" slot="icon-only"></ion-icon>
+                        <ion-button size="small" color="success" aria-label="Aceptar invitación" (click)="acceptInvitation(inv.id)">
+                          <ion-icon aria-hidden="true" name="checkmark-outline" slot="icon-only"></ion-icon>
                         </ion-button>
-                        <ion-button size="small" color="danger" fill="outline" (click)="declineInvitation(inv.id)">
-                          <ion-icon name="close-outline" slot="icon-only"></ion-icon>
+                        <ion-button size="small" color="danger" fill="outline" aria-label="Rechazar invitación" (click)="declineInvitation(inv.id)">
+                          <ion-icon aria-hidden="true" name="close-outline" slot="icon-only"></ion-icon>
                         </ion-button>
                       </div>
                     </div>
@@ -182,7 +184,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
               <!-- Partner Info -->
               @if (household.partner()) {
                 <div class="partner-row">
-                  <ion-icon name="people-outline" color="primary"></ion-icon>
+                  <ion-icon aria-hidden="true" name="people-outline" color="primary"></ion-icon>
                   <span>{{ household.partner()?.full_name || 'Pareja' }}</span>
                 </div>
               } @else {
@@ -191,6 +193,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
                   <div class="invite-form">
                     <ion-input
                       type="email"
+                      aria-label="Correo de tu pareja"
                       [(ngModel)]="inviteEmail"
                       placeholder="correo@ejemplo.com"
                       class="invite-input"
@@ -226,7 +229,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
               <!-- Leave -->
               <ion-button expand="block" fill="outline" color="danger" (click)="leaveHousehold()" class="leave-btn">
-                <ion-icon name="exit-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="exit-outline" slot="start"></ion-icon>
                 Salir del hogar
               </ion-button>
             </div>
@@ -238,14 +241,14 @@ import { ExpenseSplitMode } from '../../models/household.model';
       <ion-card>
         <ion-card-content>
           <div class="section-header">
-            <ion-icon name="shield-outline" color="primary"></ion-icon>
+            <ion-icon aria-hidden="true" name="shield-outline" color="primary"></ion-icon>
             <h3>Cuenta</h3>
           </div>
 
           <ion-list lines="none">
             <ion-item button (click)="changePassword()">
               <ion-label>Cambiar contraseña</ion-label>
-              <ion-icon name="chevron-forward" slot="end" color="medium"></ion-icon>
+              <ion-icon aria-hidden="true" name="chevron-forward" slot="end" color="medium"></ion-icon>
             </ion-item>
           </ion-list>
         </ion-card-content>
@@ -259,7 +262,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
         (click)="logout()"
         class="logout-button"
       >
-        <ion-icon name="log-out-outline" slot="start"></ion-icon>
+        <ion-icon aria-hidden="true" name="log-out-outline" slot="start"></ion-icon>
         Cerrar Sesión
       </ion-button>
 
@@ -313,7 +316,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .app-info p {
       margin: 0;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       font-size: 0.875rem;
     }
 
@@ -328,7 +331,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
     }
 
     .household-desc {
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       font-size: 0.875rem;
       margin-bottom: 16px;
     }
@@ -367,12 +370,12 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .invitation-household {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .invitation-actions {
       display: flex;
-      gap: 4px;
+      gap: 12px;
     }
 
     .household-info {
@@ -398,6 +401,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
       gap: 8px;
       padding: 10px;
       background: #f0f9ff;
+      color: #1f2937;
       border-radius: 10px;
       font-size: 0.9rem;
     }
@@ -423,7 +427,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .invite-hint {
       font-size: 0.8rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin: 0;
     }
 
@@ -461,13 +465,14 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .split-btn {
       flex: 1;
+      min-height: 44px;
       padding: 8px;
       border: none;
       border-radius: 6px;
       background: transparent;
       font-size: 0.8rem;
       font-weight: 500;
-      color: #6b7280;
+      color: #4b5563;
       cursor: pointer;
       transition: all 0.2s ease;
     }
@@ -481,7 +486,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .split-hint {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin: 0;
       font-style: italic;
     }

@@ -20,7 +20,7 @@ export async function montar({ raiz, sqlExtra, soloBase = false }) {
 
   // Base nueva en cada corrida
   const conexion = { host, port: +(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD };
-  const base = 'laboratorio_pruebas';
+  const base = `laboratorio_pruebas_${PUERTO}`; // una por puerto: dos recorridos pueden correr a la vez
   const admin = new pg.Client({ ...conexion, database: 'postgres' });
   await admin.connect();
   await admin.query(`drop database if exists ${base} with (force)`);

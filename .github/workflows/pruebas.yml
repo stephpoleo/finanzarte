@@ -11,6 +11,10 @@ jobs:
   recorrido:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        prueba: [finanzarte, accesibilidad]
     env:
       LAB: /tmp/lab
     steps:
@@ -37,11 +41,11 @@ jobs:
         run: |
           source "$LAB/entorno.sh"
           cd "$LAB"
-          node apps/finanzarte.mjs "$GITHUB_WORKSPACE"
+          node "apps/${{ matrix.prueba }}.mjs" "$GITHUB_WORKSPACE"
       - name: Guardar las capturas
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: capturas
+          name: capturas-${{ matrix.prueba }}
           path: /tmp/lab/capturas
           retention-days: 14

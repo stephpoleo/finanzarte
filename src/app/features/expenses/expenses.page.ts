@@ -120,17 +120,17 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
                 {{ (selectedType() === 'fixed' ? expenses.totalFixedExpenses() : expenses.totalVariableExpenses()) | currencyMxn }}
               </span>
             </div>
-            <ion-icon name="wallet-outline" color="primary"></ion-icon>
+            <ion-icon aria-hidden="true" name="wallet-outline" color="primary"></ion-icon>
           </div>
         </ion-card-content>
       </ion-card>
 
       @if (filteredExpenses().length === 0) {
         <div class="empty-state">
-          <ion-icon name="wallet-outline" color="medium"></ion-icon>
+          <ion-icon aria-hidden="true" name="wallet-outline" color="medium"></ion-icon>
           <p>No hay gastos {{ selectedType() === 'fixed' ? 'fijos' : 'variables' }}</p>
           <ion-button fill="outline" routerLink="/expenses/add" [queryParams]="{ type: selectedType() }">
-            <ion-icon name="add-outline" slot="start"></ion-icon>
+            <ion-icon aria-hidden="true" name="add-outline" slot="start"></ion-icon>
             Agregar Gasto
           </ion-button>
         </div>
@@ -139,7 +139,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
           @for (expense of filteredExpenses(); track expense.id) {
             <ion-item-sliding>
               <ion-item [routerLink]="['/expenses/edit', expense.id]">
-                <ion-icon
+                <ion-icon aria-hidden="true"
                   [name]="getCategoryIcon(expense.category)"
                   slot="start"
                   color="primary"
@@ -154,8 +154,8 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
               </ion-item>
 
               <ion-item-options side="end">
-                <ion-item-option color="danger" (click)="deleteExpense(expense)">
-                  <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
+                <ion-item-option color="danger" [attr.aria-label]="'Borrar ' + expense.name" (click)="deleteExpense(expense)">
+                  <ion-icon aria-hidden="true" name="trash-outline" slot="icon-only"></ion-icon>
                 </ion-item-option>
               </ion-item-options>
             </ion-item-sliding>
@@ -164,8 +164,8 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
       }
 
       <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button routerLink="/expenses/add" [queryParams]="{ type: selectedType() }">
-          <ion-icon name="add-outline"></ion-icon>
+        <ion-fab-button aria-label="Agregar gasto" routerLink="/expenses/add" [queryParams]="{ type: selectedType() }">
+          <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
         </ion-fab-button>
       </ion-fab>
     </ion-content>
@@ -188,7 +188,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 
     .total-label {
       font-size: 0.875rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .total-amount {
@@ -216,7 +216,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
     }
 
     .empty-state p {
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin-bottom: 16px;
     }
 

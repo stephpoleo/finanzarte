@@ -17,7 +17,6 @@ import {
   IonSelectOption,
   IonSpinner,
   IonIcon,
-  IonList,
   IonRadioGroup,
   IonRadio,
   IonToggle,
@@ -48,7 +47,6 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
     IonSelectOption,
     IonSpinner,
     IonIcon,
-    IonList,
     IonRadioGroup,
     IonRadio,
     IonToggle
@@ -61,11 +59,11 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
         </ion-buttons>
         <ion-title>{{ isEditing() ? 'Editar' : 'Agregar' }} Gasto</ion-title>
         <ion-buttons slot="end">
-          <ion-button (click)="save()" [disabled]="isLoading() || isSaving() || !isValid()">
+          <ion-button aria-label="Guardar" (click)="save()" [disabled]="isLoading() || isSaving() || !isValid()">
             @if (isSaving()) {
               <ion-spinner name="crescent"></ion-spinner>
             } @else {
-              <ion-icon name="save-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="save-outline"></ion-icon>
             }
           </ion-button>
         </ion-buttons>
@@ -78,7 +76,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
           <ion-spinner name="crescent"></ion-spinner>
         </div>
       } @else {
-      <ion-list>
+      <div class="fields">
         <!-- Name -->
         <ion-item>
           <ion-label position="stacked">Nombre del gasto</ion-label>
@@ -110,21 +108,21 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
               <strong>Fijo</strong>
               <p>Gastos que se repiten cada mes</p>
             </ion-label>
-            <ion-radio slot="start" value="fixed"></ion-radio>
+            <ion-radio slot="start" value="fixed" aria-label="Fijo"></ion-radio>
           </ion-item>
           <ion-item lines="none">
             <ion-label>
               <strong>Variable</strong>
               <p>Gastos que varían cada mes</p>
             </ion-label>
-            <ion-radio slot="start" value="variable"></ion-radio>
+            <ion-radio slot="start" value="variable" aria-label="Variable"></ion-radio>
           </ion-item>
         </ion-radio-group>
 
         <!-- Category -->
         <ion-item>
           <ion-label position="stacked">Categoría</ion-label>
-          <ion-select [(ngModel)]="category" placeholder="Selecciona una categoría">
+          <ion-select aria-label="Categoría" [(ngModel)]="category" placeholder="Selecciona una categoría">
             @for (cat of categories; track cat.value) {
               <ion-select-option [value]="cat.value">
                 {{ cat.label }}
@@ -135,15 +133,15 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
         <!-- Shared expense toggle (only visible when in a household) -->
         @if (household.isInHousehold()) {
           <ion-item>
-            <ion-icon name="people-outline" slot="start" color="primary"></ion-icon>
+            <ion-icon aria-hidden="true" name="people-outline" slot="start" color="primary"></ion-icon>
             <ion-label>
               <strong>Gasto compartido</strong>
               <p>Se divide con tu pareja</p>
             </ion-label>
-            <ion-toggle [(ngModel)]="isShared" slot="end"></ion-toggle>
+            <ion-toggle aria-label="Gasto compartido" [(ngModel)]="isShared" slot="end"></ion-toggle>
           </ion-item>
         }
-      </ion-list>
+      </div>
 
       <ion-button
         expand="block"
@@ -167,7 +165,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
       padding: 48px 0;
     }
 
-    ion-list {
+    .fields {
       margin-bottom: 24px;
     }
 
@@ -187,7 +185,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
 
     .type-radio-group ion-label p {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin-top: 4px;
     }
 
@@ -204,7 +202,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
 
     ion-item ion-label p {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin-top: 4px;
     }
   `]

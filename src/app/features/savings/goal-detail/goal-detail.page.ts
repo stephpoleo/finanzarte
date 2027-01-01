@@ -39,16 +39,16 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
       <div class="page-container">
         <!-- Custom Header -->
         <header class="page-header">
-          <button class="back-btn" (click)="goBack()">
-            <ion-icon name="arrow-back-outline"></ion-icon>
+          <button class="back-btn" aria-label="Volver" (click)="goBack()">
+            <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
           </button>
           <h1 class="page-title">{{ goal()?.name || 'Meta' }}</h1>
-          <div class="header-actions">
-            <button class="action-btn" (click)="editGoal()">
-              <ion-icon name="create-outline"></ion-icon>
+          <div class="row-actions">
+            <button type="button" class="row-action" aria-label="Editar meta" (click)="editGoal()">
+              <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
             </button>
-            <button class="action-btn danger" (click)="deleteGoal()">
-              <ion-icon name="trash-outline"></ion-icon>
+            <button type="button" class="row-action danger" aria-label="Borrar meta" (click)="deleteGoal()">
+              <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
             </button>
           </div>
         </header>
@@ -97,14 +97,14 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
 
             @if (g.deadline) {
               <div class="info-row">
-                <ion-icon name="calendar-outline"></ion-icon>
+                <ion-icon aria-hidden="true" name="calendar-outline"></ion-icon>
                 <span>Fecha límite: {{ formatDeadline(g.deadline) }}</span>
               </div>
             }
 
             @if (g.monthly_target) {
               <div class="info-row">
-                <ion-icon name="trending-up-outline"></ion-icon>
+                <ion-icon aria-hidden="true" name="trending-up-outline"></ion-icon>
                 <span>Meta mensual: {{ g.monthly_target | currencyMxn }}</span>
               </div>
             }
@@ -113,13 +113,13 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
           <!-- Deposits Card -->
           <div class="card deposits-card">
             <div class="card-header">
-              <ion-icon name="wallet-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="wallet-outline"></ion-icon>
               <h2>Historial de Depósitos</h2>
             </div>
 
             @if (deposits().length === 0) {
               <div class="empty-state">
-                <ion-icon name="wallet-outline"></ion-icon>
+                <ion-icon aria-hidden="true" name="wallet-outline"></ion-icon>
                 <p>No hay depósitos registrados</p>
                 <span>Toca el botón + para agregar uno</span>
               </div>
@@ -139,8 +139,8 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
                         <span class="deposit-note">{{ deposit.note }}</span>
                       }
                     </div>
-                    <button class="delete-btn" (click)="deleteDeposit(deposit)">
-                      <ion-icon name="trash-outline"></ion-icon>
+                    <button type="button" class="row-action danger" [attr.aria-label]="'Borrar depósito del ' + formatDate(deposit.created_at)" (click)="deleteDeposit(deposit)">
+                      <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                     </button>
                   </div>
                 }
@@ -150,8 +150,8 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
         }
 
         <!-- FAB Button -->
-        <button class="fab-btn" (click)="addDeposit()">
-          <ion-icon name="add-outline"></ion-icon>
+        <button class="fab-btn" aria-label="Agregar depósito" (click)="addDeposit()">
+          <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
         </button>
       </div>
     </ion-content>
@@ -177,8 +177,8 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
     }
 
     .back-btn {
-      width: 40px;
-      height: 40px;
+      width: 44px;
+      height: 44px;
       border-radius: 12px;
       border: none;
       background: #f3f4f6;
@@ -206,43 +206,6 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
       margin: 0;
     }
 
-    .header-actions {
-      display: flex;
-      gap: 8px;
-    }
-
-    .action-btn {
-      width: 40px;
-      height: 40px;
-      border-radius: 12px;
-      border: none;
-      background: #f3f4f6;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all 0.2s ease;
-
-      ion-icon {
-        font-size: 20px;
-        color: #374151;
-      }
-
-      &:hover {
-        background: #e5e7eb;
-      }
-
-      &.danger {
-        ion-icon {
-          color: #ef4444;
-        }
-
-        &:hover {
-          background: #fef2f2;
-        }
-      }
-    }
-
     /* Cards */
     .card {
       background: white;
@@ -266,7 +229,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
     .progress-value {
       font-size: 1.75rem;
       font-weight: 700;
-      color: #10b981;
+      color: #047857;
       display: block;
     }
 
@@ -304,11 +267,11 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
       color: #1f2937;
 
       &.success {
-        color: #10b981;
+        color: #047857;
       }
 
       &.warning {
-        color: #f59e0b;
+        color: #b45309;
       }
     }
 
@@ -345,7 +308,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
     .deposit-author {
       font-size: 0.75rem;
       font-weight: 500;
-      color: #6366f1;
+      color: #4338ca;
       background: #eef2ff;
       padding: 2px 8px;
       border-radius: 12px;
@@ -363,7 +326,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
 
       ion-icon {
         font-size: 18px;
-        color: #10b981;
+        color: #047857;
       }
     }
 
@@ -376,7 +339,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
 
       ion-icon {
         font-size: 22px;
-        color: #10b981;
+        color: #047857;
       }
 
       h2 {
@@ -406,7 +369,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
 
       span {
         font-size: 0.8rem;
-        color: #9ca3af;
+        color: #6b7280;
       }
     }
 
@@ -435,7 +398,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
     .deposit-amount {
       font-size: 1rem;
       font-weight: 600;
-      color: #10b981;
+      color: #047857;
     }
 
     .deposit-date {
@@ -445,34 +408,8 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
 
     .deposit-note {
       font-size: 0.8rem;
-      color: #9ca3af;
+      color: #6b7280;
       font-style: italic;
-    }
-
-    .delete-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 10px;
-      border: none;
-      background: transparent;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: all 0.2s ease;
-
-      ion-icon {
-        font-size: 18px;
-        color: #9ca3af;
-      }
-
-      &:hover {
-        background: #fef2f2;
-
-        ion-icon {
-          color: #ef4444;
-        }
-      }
     }
 
     /* FAB Button */

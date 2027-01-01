@@ -667,3 +667,99 @@ app-register ion-datetime-button::part(native) {
   padding: 6px 12px;
   font-size: 0.875rem;
 }
+
+/* =====================================================
+   ROW ACTIONS (edit / delete)
+   44px targets, 12px apart so a thumb does not hit the wrong one.
+   ===================================================== */
+.row-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-shrink: 0;
+}
+
+.row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  background: #f3f4f6;
+  border: none;
+  border-radius: 10px;
+  color: #374151;
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 20px;
+  }
+
+  &:active {
+    background: #e5e7eb;
+  }
+
+  &.danger {
+    background: #fef2f2;
+    color: #b91c1c;
+
+    &:active {
+      background: #fee2e2;
+    }
+  }
+
+  &.shared {
+    background: #dbeafe;
+    color: #1d4ed8;
+  }
+}
+
+/* Visible keyboard focus everywhere */
+button:focus-visible,
+[role="button"]:focus-visible,
+a:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 2px;
+}
+
+/* Everything tappable reaches the minimum touch size */
+ion-button,
+ion-alert .alert-button,
+.form-row input,
+.form-row select,
+.form-field input,
+.form-field select,
+.form-field-edit input,
+.form-field-edit select {
+  min-height: 44px;
+}
+
+ion-toolbar ion-buttons ion-button {
+  height: 44px;
+  min-width: 44px;
+  min-height: 44px;
+}
+
+/* Ionic greys are too light on white, and too dark in dark mode */
+ion-label p {
+  color: var(--text-muted);
+}
+
+@media (prefers-color-scheme: dark) {
+  ion-card,
+  ion-card-content,
+  ion-card-title {
+    --color: var(--ion-text-color);
+    color: var(--ion-text-color);
+  }
+}
+
+ion-alert .alert-button-role-destructive {
+  color: var(--ion-color-danger);
+}

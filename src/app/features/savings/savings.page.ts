@@ -115,11 +115,11 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 
       @if (savingsGoals.goals().length === 0) {
         <div class="empty-state">
-          <ion-icon name="flag-outline" color="medium"></ion-icon>
+          <ion-icon aria-hidden="true" name="flag-outline" color="medium"></ion-icon>
           <h3>Sin metas de ahorro</h3>
           <p>Crea tu primera meta para comenzar a ahorrar</p>
           <ion-button fill="outline" routerLink="/savings/add">
-            <ion-icon name="add-outline" slot="start"></ion-icon>
+            <ion-icon aria-hidden="true" name="add-outline" slot="start"></ion-icon>
             Crear Meta
           </ion-button>
         </div>
@@ -130,11 +130,11 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
               <ion-card-content>
                 <div class="goal-header">
                   <div class="goal-title">
-                    <ion-icon name="flag-outline" color="primary"></ion-icon>
+                    <ion-icon aria-hidden="true" name="flag-outline" color="primary"></ion-icon>
                     <h3>{{ goal.name }}</h3>
                   </div>
                   @if (getProgress(goal) >= 100) {
-                    <ion-icon name="trophy-outline" color="warning" class="completed-icon"></ion-icon>
+                    <ion-icon aria-hidden="true" name="trophy-outline" color="warning" class="completed-icon"></ion-icon>
                   }
                 </div>
 
@@ -145,6 +145,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                 </div>
 
                 <ion-progress-bar
+                  [attr.aria-label]="'Avance de ' + goal.name"
                   [value]="getProgress(goal) / 100"
                   [color]="getProgress(goal) >= 100 ? 'success' : 'primary'"
                 ></ion-progress-bar>
@@ -153,7 +154,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
                   <span class="progress-text">{{ getProgress(goal) | percentage:0 }} completado</span>
                   @if (goal.deadline) {
                     <span class="deadline">
-                      <ion-icon name="calendar-outline"></ion-icon>
+                      <ion-icon aria-hidden="true" name="calendar-outline"></ion-icon>
                       {{ formatDeadline(goal.deadline) }}
                     </span>
                   }
@@ -165,8 +166,8 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
       }
 
       <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button routerLink="/savings/add">
-          <ion-icon name="add-outline"></ion-icon>
+        <ion-fab-button aria-label="Crear meta" routerLink="/savings/add">
+          <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
         </ion-fab-button>
       </ion-fab>
     </ion-content>
@@ -185,7 +186,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
     .progress-value {
       font-size: 1.25rem;
       font-weight: 700;
-      color: var(--ion-color-success);
+      color: var(--text-success);
     }
 
     .summary-info {
@@ -205,7 +206,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 
     .stat-label {
       font-size: 0.875rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .stat-value {
@@ -213,7 +214,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
     }
 
     .stat-value.success {
-      color: var(--ion-color-success);
+      color: var(--text-success);
     }
 
     .empty-state {
@@ -236,7 +237,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
     }
 
     .empty-state p {
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
       margin: 0 0 24px 0;
     }
 
@@ -279,17 +280,17 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
     .goal-amounts .current {
       font-size: 1.25rem;
       font-weight: 700;
-      color: var(--ion-color-success);
+      color: var(--text-success);
     }
 
     .goal-amounts .separator {
       margin: 0 4px;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .goal-amounts .target {
       font-size: 1rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .goal-footer {
@@ -301,7 +302,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
 
     .progress-text {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .deadline {
@@ -309,7 +310,7 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
       align-items: center;
       gap: 4px;
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: var(--text-muted);
     }
 
     .deadline ion-icon {

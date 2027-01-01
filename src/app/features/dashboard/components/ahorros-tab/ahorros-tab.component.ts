@@ -45,6 +45,7 @@ import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import { FINANCIAL_LEVELS, FinancialLevel, SHORT_TERM_GOAL_ICONS, SHORT_TERM_GOAL_COLORS } from '../../../../models';
 import { ShortTermGoal } from '../../../../models/short-term-goal.model';
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-ahorros-tab',
@@ -120,7 +121,8 @@ export class AhorrosTabComponent implements OnInit {
     public ratesService: FinancialRatesService,
     private allocationService: EmergencyAllocationService,
     public shortTermGoalSvc: ShortTermGoalService,
-    public debts: DebtService
+    public debts: DebtService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       leafOutline,
@@ -408,8 +410,11 @@ export class AhorrosTabComponent implements OnInit {
     };
   }
 
-  async deleteShortTermGoal(id: string): Promise<void> {
-    await this.shortTermGoalSvc.deleteGoal(id);
+  async deleteShortTermGoal(goal: ShortTermGoal): Promise<void> {
+    await this.confirmDelete.ask({
+      name: goal.name,
+      action: () => this.shortTermGoalSvc.deleteGoal(goal.id)
+    });
   }
 
   getShortTermProgress(goal: ShortTermGoal): number {

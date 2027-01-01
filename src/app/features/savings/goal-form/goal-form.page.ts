@@ -59,11 +59,11 @@ import { SavingsGoal } from '../../../models';
         </ion-buttons>
         <ion-title>{{ isEditing() ? 'Editar' : 'Nueva' }} Meta{{ isHouseholdGoal && !isEditing() ? ' en Pareja' : '' }}</ion-title>
         <ion-buttons slot="end">
-          <ion-button (click)="save()" [disabled]="isSaving() || !isValid()">
+          <ion-button aria-label="Guardar" (click)="save()" [disabled]="isSaving() || !isValid()">
             @if (isSaving()) {
               <ion-spinner name="crescent"></ion-spinner>
             } @else {
-              <ion-icon name="save-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="save-outline"></ion-icon>
             }
           </ion-button>
         </ion-buttons>
@@ -96,7 +96,7 @@ import { SavingsGoal } from '../../../models';
         <!-- Has Deadline Toggle -->
         <ion-item>
           <ion-label>Establecer fecha límite</ion-label>
-          <ion-toggle [(ngModel)]="hasDeadline"></ion-toggle>
+          <ion-toggle aria-label="Establecer fecha límite" [(ngModel)]="hasDeadline"></ion-toggle>
         </ion-item>
 
         @if (hasDeadline) {
@@ -109,7 +109,7 @@ import { SavingsGoal } from '../../../models';
         <!-- Has Monthly Target Toggle -->
         <ion-item>
           <ion-label>Meta de ahorro mensual</ion-label>
-          <ion-toggle [(ngModel)]="hasMonthlyTarget"></ion-toggle>
+          <ion-toggle aria-label="Meta de ahorro mensual" [(ngModel)]="hasMonthlyTarget"></ion-toggle>
         </ion-item>
 
         @if (hasMonthlyTarget) {

@@ -19,6 +19,7 @@ npm run build
 bash pruebas/scripts/preparar.sh /tmp/lab
 source /tmp/lab/entorno.sh
 (cd /tmp/lab && node apps/finanzarte.mjs "$OLDPWD")      # capturas en /tmp/lab/capturas
+(cd /tmp/lab && node apps/accesibilidad.mjs "$OLDPWD")   # contraste, nombres y botones de 44 px
 bash pruebas/scripts/preparar.sh /tmp/lab apagar
 ```
 
@@ -31,7 +32,7 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - `src/app/core/services/`: datos y cálculos. Hogar y gastos compartidos: `household.service.ts`. Impuestos: `tax-calculation.service.ts`.
 - `src/app/core/services/analytics.service.ts`: lo único que se mide (PostHog), 7 eventos. Sin `POSTHOG_KEY` no envía nada.
 - `supabase/schema.sql` y `supabase/migrations/`: la base. Se aplican a mano en Supabase.
-- `pruebas/apps/finanzarte.mjs`: el recorrido. `pruebas/scripts/`: el laboratorio, que imita solo una parte de Supabase.
+- `pruebas/apps/finanzarte.mjs`: el recorrido. `pruebas/apps/accesibilidad.mjs`: accesibilidad y tamaño de botones por pantalla. `pruebas/scripts/`: el laboratorio, que imita solo una parte de Supabase.
 
 ## Reglas
 
@@ -42,5 +43,6 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - Nunca uses llaves, cuentas ni datos reales en las pruebas ni en el repositorio.
 - Toda tabla nueva lleva RLS. Lo personal no lo ve la pareja; lo del hogar no lo ve nadie de fuera.
 - A PostHog nunca van montos, nombres, correos ni nombres de gastos. Medir algo nuevo exige actualizar el aviso de privacidad.
+- Antes de borrar, confirma con `ConfirmDeleteService`. Editar y borrar usan `.row-action` (44 px, separados).
 - Cada pantalla debe funcionar al recargarla o abrirla por dirección directa.
 - Reporta corto: si se puede usar, qué falla y un solo paso siguiente.
