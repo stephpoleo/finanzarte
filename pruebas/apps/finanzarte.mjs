@@ -153,6 +153,19 @@ try {
       && (await compartidos()) === 'Luz, Renta';
   });
   await pool.query(`update expenses set amount = 10000 where name = 'Renta'`);
+  // Llega desde el tablero, con los datos ya en memoria.
+  const cambiarCompartido = async (nombreGasto) => {
+    const g = (await gastos()).find((x) => x.name === nombreGasto);
+    await ana.abrir('/dashboard');
+    await ana.ir('/expenses/edit/' + g.id);
+    const f = ana.p.locator('app-expense-form').last();
+    await f.locator('ion-toggle').click();
+    await f.locator('ion-toolbar ion-button').last().click();
+    await ana.p.waitForURL((u) => u.pathname === '/expenses');
+    return compartidos();
+  };
+  await paso('Al editar y dejar de compartir, cambia solo ese gasto', async () => (await cambiarCompartido('Renta')) === 'Luz');
+  await paso('Al editar y compartir, cambia solo ese gasto', async () => (await cambiarCompartido('Renta')) === 'Luz, Renta');
   await paso('Recargar al agregar un gasto permite marcarlo como compartido', async () => {
     await ana.abrir('/expenses/add');
     return hasta(() => ana.p.locator('app-expense-form ion-toggle').last().isVisible(), 4000);
