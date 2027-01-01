@@ -362,6 +362,19 @@ try {
       && JSON.stringify(resto) === '{"$process_person_profile":false,"$geoip_disable":true}'
       && (c.event === 'regreso_semanal' ? Number.isInteger(semana) : semana === undefined);
   }), todos.map((m) => m.cuerpo).join(' '));
+  await paso('Emergencia no promete IPAB a las sofipos ni a una institución sin confirmar', async () => {
+    await pool.query(`insert into sofipos (nombre, gat_nominal, gat_real) values ('Nu México', 7.5, 3), ('Klar', 6.5, 2), ('Caja Prueba', 6, 2)`);
+    await ana.abrir('/dashboard');
+    await ana.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    const tarjetas = ana.p.locator('.sofipo-card');
+    await tarjetas.nth(2).waitFor();
+    await ana.p.locator('.sofipos-card').screenshot({ path: path.join(FOTOS, 'seguro-por-institucion.png') });
+    const seguro = async (n) => tarjetas.filter({ hasText: n }).locator('.sofipo-protection').innerText();
+    return (await seguro('Nu México')) === 'Banco: IPAB'
+      && (await seguro('Klar')) === 'Sofipo: Fondo de Protección'
+      && (await seguro('Caja Prueba')) === 'Seguro sin confirmar'
+      && !(await ana.texto()).includes('Protegido por IPAB');
+  });
   await paso('Cerrar sesión, aun sin conexión, no deja nada de la persona en el teléfono', async () => {
     await ana.abrir('/settings');
     await ana.p.evaluate(() => { window.memoriaAnterior = true; });
