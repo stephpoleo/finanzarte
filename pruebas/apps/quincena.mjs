@@ -104,7 +104,7 @@ try {
     // Quien empieza en "Tu quincena" no ha tocado Presupuesto: las demás pestañas ya deben saber sus gastos
     if (!emergencia.includes('gastos mensuales de $8,500.00') || emergencia.includes('alcanzado') || !ahorros.includes('$8,500.00') || retiro.includes('en camino a')) return false;
     return [banner, grafica, reparto].every((t) => t.includes('Te queda al mes') && t.includes('$13,500.00'))
-      && emergencia.includes('de lo que te queda') && !/disponible/i.test(inicio + emergencia);
+      && emergencia.includes('De lo que te queda') && !/disponible/i.test(inicio + emergencia);
   });
   const verPorQue = async (q) => { await q.boton('Ver por qué').click(); await q.ve('Apartamos'); };
   await paso('Mover un gasto a la otra quincena cambia solo ese', async () => {
@@ -165,19 +165,79 @@ try {
     await sol.abrir('/quincena');
     return entrada.includes('$9,250.00') && entrada.includes('Ya restamos $500.00 para tu ahorro') && banner.includes('$13,500.00') && banner.includes('antes de ahorrar');
   });
-  await paso('La recomendación parte de lo que queda después de las metas, igual en las tres pestañas', async () => {
+  // ---------- Fondo de emergencia: un porcentaje de lo que queda. Quedan 13,500 al mes y 1,000 ya son para el viaje ----------
+  const reparte = sol.p.locator('app-emergency-share');
+  const pct = async () => (await filas('select emergency_monthly_pct as p from user_settings where user_id = $1', [sol.id]))[0]?.p;
+  const enPestanas = async () => {
     await sol.abrir('/dashboard');
     const caja = (clase) => sol.p.locator('.alloc-section-box.' + clase).innerText();
-    const [emergencia, ahorros] = [await caja('emergency'), await caja('goals')];
+    const t = { emergencia: await caja('emergency'), ahorros: await caja('goals') };
     await sol.p.locator('.savings-allocation-card').screenshot({ path: path.join(FOTOS, '7b-reparto.png') });
-    await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
-    const recomendado = await sol.p.locator('.emergency-rec').innerText();
     await sol.p.locator('.nav-tab', { hasText: 'Ahorros' }).click();
-    const pestana = await sol.p.locator('app-ahorros-tab .hero-card').innerText();
+    t.pestana = await sol.p.locator('app-ahorros-tab .hero-card').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    t.elegir = await reparte.innerText();
+    return t;
+  };
+  const elegir = async (opcion, dice) => { await reparte.getByRole('button', { name: opcion, exact: true }).click(); return hasta(async () => (await reparte.innerText()).includes(dice)); };
+  await paso('Mientras no elige, Emergencia no resta nada ni le sugiere el 100%', async () => {
+    const t = await enPestanas();
+    return t.emergencia.includes('Elige cuánto apartar') && t.emergencia.includes('$0.00') && t.ahorros.includes('Ya apartas $1,000.00 para tus metas') && /\$13,500\.00\s*$/.test(t.ahorros.trim())
+      && t.pestana.includes('$13,500.00/mes') && t.elegir.includes('De lo que te queda al mes después de tus metas, $12,500.00') && t.elegir.includes('Aún no eliges') && !Object.values(t).join().includes('100%');
+  });
+  await paso('Elegir un porcentaje lo resta de "Disponible" y se ve igual en todas las pestañas', async () => {
+    if (!(await elegir('20%', 'Apartas $2,500.00 al mes'))) return false;
+    await sol.foto('17-emergencia');
+    const t = await enPestanas();
     await sol.abrir('/quincena');
-    // Quedan 13,500 al mes y 1,000 ya son para el viaje
-    return emergencia.includes('$12,500.00') && emergencia.includes('después de tus metas') && recomendado.includes('$12,500.00') && recomendado.includes('después de tus metas')
-      && ahorros.includes('Ya apartas $1,000.00 para tus metas') && /\$1,000\.00\s*$/.test(ahorros.trim()) && pestana.includes('$1,000.00/mes');
+    // 9,250 menos la mitad de 2,500
+    if (!(await sol.libre('$8,000.00')) || !(await sol.ve('Ya restamos $1,750.00 para tu ahorro'))) return false;
+    await verPorQue(sol);
+    const lista = await sol.pagina.locator('.savings-list').innerText();
+    await sol.foto('18-disponible-con-emergencia');
+    return (await pct()) === 20 && t.emergencia.includes('20% de lo que te queda después de tus metas') && t.emergencia.includes('$2,500.00') && /\$11,000\.00\s*$/.test(t.ahorros.trim())
+      && t.pestana.includes('$11,000.00/mes') && /Fondo de emergencia\s+20% de lo que te queda, \$2,500\.00 al mes\. La mitad en cada quincena\s+\$1,250\.00/.test(lista);
+  });
+  await paso('Ahí mismo se cambia por otro porcentaje, y no acepta uno imposible', async () => {
+    await sol.boton('Cambiar cuánto apartas para Fondo de emergencia').click();
+    await reparte.getByRole('button', { name: 'Otro' }).click();
+    const otro = async (n) => { await reparte.locator('input').fill(n); await reparte.getByRole('button', { name: 'Guardar' }).click(); };
+    for (const n of ['150', '-5', '7.5', '']) {
+      await otro(n);
+      if (!(await sol.ve('número entero del 0 al 100')) || (await pct()) !== 20) return false;
+    }
+    await otro('8');
+    return (await sol.libre('$8,750.00')) && (await pct()) === 8 && (await reparte.getByRole('button', { name: '8%', exact: true }).getAttribute('aria-pressed')) === 'true';
+  });
+  await paso('Con el fondo completo deja de restar, y si falta poco resta solo lo que falta', async () => {
+    const fondo = (monto) => pool.query('update user_settings set emergency_current_savings = $2 where user_id = $1', [sol.id, monto]);
+    await fondo(203900); // la última meta son 24 meses de 8,500
+    await sol.abrir('/quincena');
+    const casi = await sol.libre('$9,200.00');
+    await fondo(204000);
+    const t = await enPestanas();
+    await sol.abrir('/quincena');
+    const completo = (await sol.libre('$9,250.00')) && t.emergencia.includes('Meta alcanzada') && t.elegir.includes('Ya no restamos nada') && !(await sol.pagina.innerText()).includes('emergencia');
+    await fondo(0);
+    return casi && completo;
+  });
+  await paso('Quien no quiere apartar nada elige "Nada" y la app no insiste', async () => {
+    const t = await enPestanas();
+    if (!t.elegir.includes('Apartas $1,000.00') || !(await elegir('Nada', 'No apartas nada para tu fondo'))) return false;
+    await sol.abrir('/quincena');
+    return (await pct()) === 0 && (await sol.libre('$9,250.00')) && !(await sol.pagina.innerText()).includes('emergencia');
+  });
+  await paso('A quien ya ahorra y no ha elegido, "Disponible" se lo ofrece una vez y ahí mismo', async () => {
+    await pool.query('update user_settings set emergency_monthly_pct = null where user_id = $1', [sol.id]);
+    await sol.abrir('/quincena');
+    await sol.boton('¿Apartas algo para emergencias?').click();
+    await sol.p.route('**/rest/v1/user_settings**', (r) => r.abort());
+    const falla = (await elegir('10%', 'No se pudo guardar')) && (await pct()) === null;
+    await sol.p.unroute('**/rest/v1/user_settings**');
+    await elegir('10%', 'Apartas $1,250.00 al mes');
+    const bien = await sol.libre('$8,625.00');
+    await elegir('Nada', 'No apartas nada');
+    return falla && bien && (await sol.libre('$9,250.00'));
   });
   await paso('Una meta a corto plazo también cuenta, y se cambia cuánto se aparta ahí mismo', async () => {
     await pool.query(`insert into short_term_goals (user_id, name, target_amount, current_amount, deadline, monthly_contribution) values ($1, 'Laptop', 9000, 0, '2027-09-30', 1500)`, [sol.id]);
@@ -313,11 +373,13 @@ try {
     await aMano('Cada quincena', '13000');
     await sueldo.locator('input[name=name]').fill('Salario');
     await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    await sueldo.waitFor({ state: 'detached' }); // el inicio ya dice el monto nuevo antes de que esta pantalla termine de irse
     if (!(await tarjetaDice('$13,000.00/quincena')) || (await ingresos()) !== 'Salario biweekly 13000') return false;
     await tarjetaIngresos.getByLabel('Editar Salario').click();
     await enSueldo('hoy');
     await aMano('Cada quincena', '12500');
     await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    await sueldo.waitFor({ state: 'detached' }); // el inicio ya dice el monto nuevo antes de que esta pantalla termine de irse
     return (await tarjetaDice('$12,500.00/quincena')) && hasta(async () =>
       Number((await filas('select emergency_monthly_income as m from user_settings where user_id = $1', [sol.id]))[0]?.m) === 25000);
   });
@@ -460,6 +522,28 @@ try {
     return (await lee(ana, 'pay_corrections')) === 1 && (await lee(beto, 'pay_corrections')) === 0 && (await lee(sol, 'household_transfers')) === 0
       && (await lee(ana, 'household_transfers')) === 1 && (await lee(beto, 'debts')) === 0;
   });
+  await paso('Privacidad: los pagos guardados y el porcentaje no los ve ni los toca nadie más', async () => {
+    const [deAna] = await filas('select id from income_sources where user_id = $1', [ana.id]);
+    const [deBeto] = await filas('select id from income_sources where user_id = $1', [beto.id]);
+    const pago = (usuario, ingreso, dia) => ({ user_id: usuario.id, income_source_id: ingreso.id, frequency: 'monthly', pay_date: `2026-12-${dia}`, amount: 30000 });
+    if (!(await api(ana.token, 'POST', 'pay_records', pago(ana, deAna, 31))).ok) return false;
+    await pool.query('update user_settings set emergency_monthly_pct = 20 where user_id = $1', [ana.id]);
+    for (const q of [beto, sol]) {
+      const otros = [await api(q.token, 'GET', 'pay_records?select=*'), await api(q.token, 'GET', 'user_settings?select=*&user_id=eq.' + ana.id)];
+      if (otros.some((o) => o.datos.length)) return false;
+      if ((await api(q.token, 'POST', 'pay_records', pago(ana, deAna, 15))).ok) return false; // a nombre de otra persona
+      if ((await api(q.token, 'POST', 'pay_records', pago(q, deAna, 16))).ok) return false; // en el ingreso de otra persona
+      await api(q.token, 'PATCH', 'pay_records?user_id=eq.' + ana.id, { amount: 1 });
+      await api(q.token, 'DELETE', 'pay_records?user_id=eq.' + ana.id);
+      await api(q.token, 'PATCH', 'user_settings?user_id=eq.' + ana.id, { emergency_monthly_pct: 99 });
+    }
+    const mudar = await api(ana.token, 'PATCH', 'pay_records?user_id=eq.' + ana.id, { income_source_id: deBeto.id });
+    const sinEntrar = await api('solo-pruebas', 'GET', 'pay_records?select=*');
+    const quedan = (await filas('select user_id, amount::float as amount from pay_records')).map((x) => Object.values(x).join()).join('|');
+    const [{ p }] = await filas('select emergency_monthly_pct as p from user_settings where user_id = $1', [ana.id]);
+    await pool.query('update user_settings set emergency_monthly_pct = null where user_id = $1', [ana.id]);
+    return !mudar.ok && !(sinEntrar.ok && sinEntrar.datos.length) && quedan === ana.id + ',30000' && p === 20;
+  });
   await paso('Privacidad: nadie marca pagos ni cambia gastos a nombre de otra persona', async () => {
     const pago = (de, a, h = hogar) => ({ household_id: h, month: '2027-01-01', from_user: de.id, to_user: a.id, amount: 5 });
     const intentos = [
@@ -497,7 +581,13 @@ try {
     const sinMetas = (await ana.ve('No pudimos cargar tus cuentas')) && !(await ana.pagina.innerText()).includes('$');
     await ana.p.unroute('**/rest/v1/short_term_goals**');
     await ana.boton('Reintentar').click();
-    return bien && sinMetas && ana.ve('Entre ustedes');
+    await ana.ve('Entre ustedes');
+    await ana.p.route('**/rest/v1/user_settings**', (r) => r.abort());
+    await ana.abrir('/quincena');
+    const sinAjustes = (await ana.ve('No pudimos cargar tus cuentas')) && !(await ana.pagina.innerText()).includes('$');
+    await ana.p.unroute('**/rest/v1/user_settings**');
+    await ana.boton('Reintentar').click();
+    return bien && sinMetas && sinAjustes && ana.ve('Entre ustedes');
   });
   await paso('Sin pareja, lo que estaba compartido vuelve a tocarle completo', async () => {
     await api(beto.token, 'DELETE', 'household_members?user_id=eq.' + beto.id);

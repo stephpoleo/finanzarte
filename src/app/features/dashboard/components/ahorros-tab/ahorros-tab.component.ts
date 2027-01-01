@@ -1,4 +1,4 @@
-import { Component, EventEmitter, Output, Input, OnInit } from '@angular/core';
+import { Component, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
@@ -58,7 +58,6 @@ import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service'
 })
 export class AhorrosTabComponent implements OnInit {
   @Output() navigateToInversiones = new EventEmitter<void>();
-  @Input() emergencyRecommendedPct: number = 50;
 
   // Financial levels with colors
   financialLevels = FINANCIAL_LEVELS.map((level, i) => ({
@@ -204,7 +203,7 @@ export class AhorrosTabComponent implements OnInit {
 
   // What the goals already set aside, plus what the emergency fund leaves
   get savingsRecommendedAmount(): number {
-    return this.paycheck.monthlySaving() + this.paycheck.monthlyUnassigned() * (1 - this.emergencyRecommendedPct / 100);
+    return this.paycheck.monthlySaving() + this.paycheck.monthlyUnassigned() - this.paycheck.emergencyMonthly();
   }
 
   // Short-term allocation (sum of monthly contributions)

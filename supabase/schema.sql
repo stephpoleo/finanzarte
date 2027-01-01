@@ -1245,3 +1245,40 @@ CREATE POLICY "Users can undo transfers they made" ON household_transfers
   FOR DELETE TO authenticated USING (
     from_user = auth.uid() AND household_id = get_user_household_id(auth.uid())
   );
+
+-- =====================================================
+-- HISTORIAL DE PAGOS Y FONDO DE EMERGENCIA
+-- =====================================================
+-- ---------- 1. Cada pago confirmado: solo fecha y monto ----------
+-- Solo lo ve su dueño. Se borra con el ingreso o con la cuenta.
+CREATE TABLE IF NOT EXISTS pay_records (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  income_source_id UUID REFERENCES income_sources(id) ON DELETE CASCADE NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('monthly', 'biweekly', 'weekly')),
+  pay_date DATE NOT NULL,
+  amount DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(income_source_id, pay_date)
+);
+
+ALTER TABLE pay_records ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON pay_records FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON pay_records TO authenticated;
+CREATE INDEX IF NOT EXISTS idx_pay_records_user_date ON pay_records(user_id, pay_date DESC);
+
+DROP POLICY IF EXISTS "Users can manage own pay records" ON pay_records;
+CREATE POLICY "Users can manage own pay records" ON pay_records
+  FOR ALL TO authenticated USING (user_id = auth.uid())
+  WITH CHECK (
+    user_id = auth.uid()
+    AND income_source_id IN (SELECT i.id FROM income_sources i WHERE i.user_id = auth.uid())
+  );
+
+-- Al cambiar el sueldo a mano, los pagos anteriores a esta fecha dejan de contar.
+ALTER TABLE income_sources ADD COLUMN IF NOT EXISTS pay_history_from DATE;
+
+-- ---------- 2. Qué porcentaje de lo que queda va al fondo de emergencia ----------
+-- Vacío: aún no elige. 0: eligió no apartar.
+ALTER TABLE user_settings ADD COLUMN IF NOT EXISTS emergency_monthly_pct SMALLINT
+  CHECK (emergency_monthly_pct BETWEEN 0 AND 100);

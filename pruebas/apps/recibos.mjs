@@ -117,7 +117,7 @@ try {
   await entiende('XML normal que trae aguinaldo: avisa', xml({ clave: '002' }), 'Cobras $7,500.00 cada quincena', 'incluye aguinaldo');
   await entiende('Dos quincenas distintas son dos montos', [xml({ pago: '2027-01-29', total: 9500 }), xml()], 'Cobras $7,500.00 el día 15 y $8,000.00 a fin de mes');
   await entiende('Dos quincenas iguales son un monto', [xml({ pago: '2027-01-29' }), xml()], 'Cobras $7,500.00 cada quincena');
-  await entiende('Montos que cambian: usa el menor', [xml(), xml({ pago: '2027-01-29', total: 9500 }), xml({ pago: '2027-02-15', total: 9200 })], 'Cobras al menos $7,500.00 cada quincena');
+  await entiende('Montos que cambian: usa el menor', [xml(), xml({ pago: '2027-01-29', total: 9500 }), xml({ pago: '2027-02-15', total: 9200 })], 'Cobras al menos $7,500.00 el día 15 y $8,000.00 a fin de mes');
   await entiende('Un aguinaldo junto al recibo normal se ignora', [xml({ tipo: 'E', periodo: '99', total: 20000 }), xml()], 'Cobras $7,500.00 cada quincena');
 
   // ---------- PDF ----------
@@ -214,13 +214,172 @@ try {
     await abrir('/dashboard');
     await p.getByLabel('Editar Sueldo').click();
     const pantalla = p.locator('app-pay-schedule-page');
-    await pantalla.locator('input[type=file]').first().setInputFiles(xml({ periodo: '04', pago: '2027-01-15', total: 9000, menos: 800 }));
+    await pantalla.locator('input[type=file]').first().setInputFiles(xml({ periodo: '04', pago: '2027-02-15', total: 9000, menos: 800 }));
     await pantalla.getByRole('button', { name: 'Sí, es correcto' }).click();
     await pantalla.waitFor({ state: 'detached' });
     if (!(await hasta(async () => (await ingresos()).includes('biweekly 8200 '))) || !(await ingresos()).includes('monthly 30000')) return false;
     if (!(await p.locator('.income-card').innerText()).includes('$8,200.00/quincena')) return false;
     await abrir('/quincena');
     return hasta(async () => /Tu quincena/.test(await p.locator('app-paycheck').innerText()));
+  });
+
+  // ---------- Historial: fecha y monto de cada pago confirmado ----------
+  const sueldo = p.locator('app-pay-schedule-page');
+  const historial = sueldo.locator('app-pay-history');
+  const dice = (donde, t) => hasta(async () => (await donde.innerText()).replace(/\s+/g, ' ').includes(t), 4000);
+  const q1 = (neto, pago, mas = {}) => xml({ total: neto + 1500, pago, ...mas });
+  const guardados = async () => (await pool.query(`select to_char(pay_date, 'MM-DD') || ' ' || amount::float as x from pay_records where income_source_id = $1 order by pay_date`, [id])).rows.map((r) => r.x).join();
+  const cobra = async () => (await pool.query(`select concat_ws(' ', amount::float, month_end_amount::float, is_variable) as x from income_sources where id = $1`, [id])).rows[0].x;
+  const abrirSueldo = async () => { await abrir('/como-te-pagan/' + id); await sueldo.locator('.current').waitFor(); };
+  const confirma = async () => { await sueldo.getByRole('button', { name: 'Sí, es correcto' }).click(); await sueldo.waitFor({ state: 'detached' }); };
+  const subeA = (...a) => sueldo.locator('input[type=file]').first().setInputFiles(a);
+  const confirmarBorrar = () => p.locator('ion-alert button', { hasText: 'Borrar' }).click();
+  await pool.query('delete from income_sources');
+  const { id, user_id } = (await pool.query(`insert into income_sources (user_id, name, amount, frequency) select id, 'Sueldo', 9000, 'biweekly' from auth.users limit 1 returning id, user_id`)).rows[0];
+
+  await paso('Cada pago confirmado se guarda: solo fecha y monto, y compara quincenas iguales entre sí', async () => {
+    await abrirSueldo();
+    if (!(await dice(historial, 'Aún no hay pagos guardados'))) return false;
+    await subeA(q1(7500, '2026-09-15'), q1(8000, '2026-09-30'), q1(7600, '2026-10-15'));
+    if (!(await dice(sueldo, 'Cobras al menos $7,500.00 el día 15 y $8,000.00 a fin de mes')) || (await guardados())) return false;
+    const envio = p.waitForRequest((r) => r.method() === 'POST' && r.url().includes('pay_records'));
+    await confirma();
+    const claves = Object.keys(JSON.parse((await envio).postData())[0]).sort().join();
+    return claves === 'amount,frequency,income_source_id,pay_date,user_id' && (await guardados()) === '09-15 7500,09-30 8000,10-15 7600' && (await cobra()) === '7500 8000 t';
+  });
+  await paso('El promedio es solo informativo y no pesa más la quincena con más recibos', async () => {
+    await abrirSueldo();
+    // (7,500 + 7,600) / 2 = 7,550 el día 15, y 8,000 a fin de mes
+    const bien = (await dice(historial, 'En promedio ganas $7,775.00 por quincena')) && (await dice(historial, 'Con tus últimos 3 pagos')) && (await dice(historial, 'Solo tú los ves'));
+    await foto('5-historial');
+    await abrir('/quincena');
+    const nota = await hasta(async () => (await p.locator('.average-note').innerText()).includes('ganas $7,775.00 en promedio'), 4000);
+    await foto('6-disponible-con-promedio');
+    return bien && nota && (await p.locator('.income-line').innerText()).includes('$8,000.00'); // del 1 al 14 se vive del pago de fin de mes
+  });
+  await paso('El mismo recibo, o el mismo pago con otra fecha, no cuenta dos veces', async () => {
+    await abrirSueldo();
+    await subeA(q1(7600, '2026-10-16'));
+    if (!(await dice(sueldo, 'Ya tenías guardado ese pago'))) return false;
+    await confirma();
+    return (await guardados()) === '09-15 7500,09-30 8000,10-16 7600' && (await cobra()) === '7500 8000 t';
+  });
+  await paso('Un aguinaldo o un bono no mueve el cálculo ni se guarda', async () => {
+    const antes = await guardados();
+    await abrirSueldo();
+    await subeA(q1(30000, '2026-12-15', { clave: '002' }));
+    if (!(await dice(sueldo, 'No cambia lo que ya sabemos de tu sueldo'))) return false;
+    await subeA(q1(30000, '2026-12-20', { tipo: 'E', periodo: '99' }));
+    if (!(await dice(sueldo, 'pago extraordinario'))) return false;
+    await subeA(q1(30000, '2026-12-15', { clave: '002' }), q1(7700, '2026-11-13'));
+    if (!(await dice(sueldo, 'No contamos el recibo que incluye algo especial'))) return false;
+    await confirma();
+    return (await guardados()) === antes + ',11-13 7700' && (await cobra()) === '7500 8000 t';
+  });
+  const aMano = async (fecha, monto) => {
+    await historial.getByRole('button', { name: 'Agregar un pago sin recibo' }).click();
+    await historial.locator('input[name=date]').fill(fecha);
+    await historial.locator('input[name=payment]').fill(monto);
+    await historial.getByRole('button', { name: 'Revisar' }).click();
+  };
+  await paso('Sin recibo también se agrega un pago; solo cuentan los 3 últimos de cada quincena', async () => {
+    await abrirSueldo();
+    await aMano('2099-01-15', '7900');
+    if (!(await dice(historial, 'hasta hoy'))) return false;
+    await historial.getByRole('button', { name: 'Cancelar' }).click();
+    await aMano('2026-12-15', '7900');
+    if (!(await dice(sueldo, 'Cobras al menos $7,600.00 el día 15 y $8,000.00 a fin de mes'))) return false;
+    await foto('7-confirmar-con-historial');
+    await sueldo.getByRole('button', { name: 'Cancelar' }).click();
+    if (!(await dice(sueldo, 'al menos $7,500.00 y $8,000.00')) || (await guardados()).includes('12-15')) return false;
+    await aMano('2026-12-15', '7900');
+    await confirma();
+    return (await cobra()) === '7600 8000 t' && (await guardados()).endsWith('12-15 7900');
+  });
+  await paso('Borrar un pago pide confirmar y vuelve a calcular con los demás', async () => {
+    await abrirSueldo();
+    await historial.getByLabel('Borrar el pago del 16 de octubre de 2026').click();
+    await p.locator('ion-alert button', { hasText: 'Cancelar' }).click();
+    await p.locator('ion-alert').waitFor({ state: 'detached' });
+    if (!(await guardados()).includes('10-16')) return false;
+    await historial.getByLabel('Borrar el pago del 16 de octubre de 2026').click();
+    await confirmarBorrar();
+    return (await hasta(async () => (await cobra()) === '7500 8000 t')) && !(await guardados()).includes('10-16');
+  });
+  await paso('Con un aumento escrito a mano, los pagos anteriores dejan de contar', async () => {
+    await abrirSueldo();
+    await sueldo.getByRole('button', { name: 'Cada quincena' }).click();
+    await sueldo.getByRole('button', { name: 'Siempre lo mismo' }).click();
+    await sueldo.locator('input[name=amount]').fill('10000');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    await sueldo.waitFor({ state: 'detached' });
+    if ((await cobra()) !== '10000 f') return false;
+    await abrirSueldo();
+    if (!(await dice(historial, 'Ya no cuenta')) || (await historial.innerText()).includes('En promedio')) return false;
+    await foto('8-aumento');
+    await subeA(q1(10500, '2027-01-15'));
+    const bien = await dice(sueldo, 'Cobras $10,500.00 cada quincena');
+    await confirma();
+    return bien && (await cobra()) === '10500 f';
+  });
+  await paso('Cambiar solo el nombre no descarta los pagos', async () => {
+    await abrirSueldo();
+    await sueldo.getByRole('button', { name: 'Cada quincena' }).click();
+    await sueldo.locator('input[name=name]').fill('Nómina');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    await sueldo.waitFor({ state: 'detached' });
+    const [{ desde }] = (await pool.query('select pay_history_from > current_date as desde from income_sources where id = $1', [id])).rows;
+    await abrirSueldo();
+    return !desde && !/15 de enero de 2027\s+Ya no cuenta/.test(await historial.innerText());
+  });
+  await paso('Si no se pueden leer o guardar los pagos, avisa y no cambia el sueldo', async () => {
+    const antes = [await cobra(), await guardados()].join();
+    await p.route('**/rest/v1/pay_records**', (r) => r.abort());
+    await abrirSueldo();
+    await subeA(q1(5000, '2027-01-29'));
+    if (!(await dice(sueldo, 'No pudimos cargar tus pagos anteriores')) || !(await dice(historial, 'No pudimos cargar tus pagos guardados'))) return false;
+    await abrir('/quincena');
+    if (!(await p.locator('.free-amount').isVisible())) return false;
+    await p.unroute('**/rest/v1/pay_records**');
+    await abrirSueldo();
+    await subeA(q1(9500, '2027-01-29'));
+    await sueldo.getByRole('button', { name: 'Sí, es correcto' }).waitFor();
+    await p.route('**/rest/v1/pay_records**', (r) => r.abort());
+    await sueldo.getByRole('button', { name: 'Sí, es correcto' }).click();
+    const aviso = await dice(sueldo, 'No se pudo guardar');
+    await p.unroute('**/rest/v1/pay_records**');
+    if (!aviso || [await cobra(), await guardados()].join() !== antes) return false;
+    await confirma();
+    return (await cobra()) === '10500 9500 f';
+  });
+  await paso('Borrar todos los pagos deja el sueldo como está', async () => {
+    await abrirSueldo();
+    await historial.getByRole('button', { name: 'Borrar todos mis pagos' }).click();
+    await confirmarBorrar();
+    return (await dice(historial, 'Aún no hay pagos guardados')) && !(await guardados()) && (await cobra()) === '10500 9500 f';
+  });
+  await paso('Si un ingreso nuevo se guarda pero sus pagos no, reintentar no lo duplica', async () => {
+    await pool.query('delete from income_sources');
+    await abrir('/quincena');
+    await subir(xml());
+    await ve('¿es correcto?');
+    await p.route('**/rest/v1/pay_records**', (r) => r.abort());
+    await boton('Sí, es correcto').click();
+    const aviso = await ve('No se pudo guardar');
+    await p.unroute('**/rest/v1/pay_records**');
+    await boton('Sí, es correcto').click();
+    await p.getByText('¿Qué pagas cada mes?').waitFor();
+    return aviso && (await ingresos()) === 'biweekly 7500  false 5' && (await pool.query('select 1 from pay_records')).rowCount === 1;
+  });
+  await paso('Borrar el ingreso borra sus pagos, y borrar la cuenta borra todo', async () => {
+    const cuenta = async () => (await pool.query('select count(*)::int as n from pay_records')).rows[0].n;
+    await pool.query('delete from income_sources');
+    if (await cuenta()) return false;
+    await pool.query(`with i as (insert into income_sources (user_id, name, amount, frequency) values ($1, 'Sueldo', 1, 'monthly') returning id)
+      insert into pay_records (user_id, income_source_id, frequency, pay_date, amount) select $1, id, 'monthly', '2027-01-01', 1 from i`, [user_id]);
+    if ((await cuenta()) !== 1) return false;
+    await pool.query('delete from auth.users where id = $1', [user_id]);
+    return !(await cuenta());
   });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {

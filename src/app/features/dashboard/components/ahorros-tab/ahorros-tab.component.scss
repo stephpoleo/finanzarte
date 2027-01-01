@@ -109,7 +109,8 @@
 
 .hero-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  /* Large text on a narrow phone needs the whole row for an amount */
+  grid-template-columns: repeat(auto-fit, minmax(7.5rem, 1fr));
   gap: 12px;
 
   &.recommended {

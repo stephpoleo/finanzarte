@@ -641,10 +641,12 @@
             <div class="alloc-section-info">
               <span class="alloc-section-title">Fondo de Emergencia</span>
               <span class="alloc-section-subtitle">
-                @if (emergencyRecommendedPct > 0) {
-                  {{ emergencyRecommendedPct }}% de lo que te queda{{ goalsAmount > 0 ? ' después de tus metas' : '' }} · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
-                } @else {
+                @if (!paycheck.emergencyMissing()) {
                   ✓ Meta alcanzada
+                } @else if (paycheck.emergencyPct(); as pct) {
+                  {{ pct }}% de lo que te queda{{ goalsAmount > 0 ? ' después de tus metas' : '' }} · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
+                } @else {
+                  {{ paycheck.emergencyPct() === null ? 'Elige cuánto apartar' : 'No apartas nada al mes' }} · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
                 }
               </span>
             </div>
@@ -665,10 +667,8 @@
               <span class="alloc-section-subtitle">
                 @if (goalsAmount > 0) {
                   Ya apartas {{ goalsAmount | currencyMxn }} para tus metas
-                } @else if (emergencyRecommendedPct < 100) {
-                  {{ 100 - emergencyRecommendedPct }}% de lo que te queda · Corto y largo plazo
                 } @else {
-                  Primero completa tu fondo de emergencia
+                  Lo que puedes ahorrar · Corto y largo plazo
                 }
               </span>
             </div>

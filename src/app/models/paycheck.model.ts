@@ -52,6 +52,8 @@ export interface PaycheckSaving {
   name: string;
   /** Goals with a date live in their own table */
   shortTerm: boolean;
+  /** The emergency fund, a percentage instead of an amount */
+  emergency?: boolean;
   shared: boolean;
   /** What the goal says, for both people if it is shared */
   goalMonthly: number;

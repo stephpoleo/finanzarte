@@ -19,6 +19,7 @@ import {
   chevronDownOutline,
   leafOutline,
   peopleOutline,
+  shieldCheckmarkOutline,
   walletOutline
 } from 'ionicons/icons';
 import { ExpenseService } from '../../core/services/expense.service';
@@ -28,6 +29,7 @@ import { PaycheckService } from '../../core/services/paycheck.service';
 import { PaycheckItem, PaycheckSaving, PayPeriod } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
+import { EmergencyShareComponent } from './emergency-share.component';
 import { FirstStepsComponent } from './first-steps.component';
 import { PayPeriodPickerComponent } from './pay-period-picker.component';
 import { PayScheduleComponent } from './pay-schedule.component';
@@ -47,6 +49,7 @@ import { QuickExpenseComponent } from './quick-expense.component';
     IonToolbar,
     AmountInputDirective,
     CurrencyMxnPipe,
+    EmergencyShareComponent,
     FirstStepsComponent,
     PayPeriodPickerComponent,
     PayScheduleComponent,
@@ -72,6 +75,7 @@ export class PaycheckPage implements ViewWillEnter {
   showOthers = signal(false);
   editingId = signal('');
   editingSavingId = signal('');
+  choosingEmergency = signal(false);
   typedIncome = 0;
   typedSaving = 0;
 
@@ -90,7 +94,7 @@ export class PaycheckPage implements ViewWillEnter {
   );
 
   constructor() {
-    addIcons({ arrowBackOutline, chevronDownOutline, leafOutline, peopleOutline, walletOutline });
+    addIcons({ arrowBackOutline, chevronDownOutline, leafOutline, peopleOutline, shieldCheckmarkOutline, walletOutline });
   }
 
   ionViewWillEnter(): void {
@@ -117,9 +121,13 @@ export class PaycheckPage implements ViewWillEnter {
     this.nav.navigateForward('/settings');
   }
 
+  goToPayments(): void {
+    this.nav.navigateForward('/como-te-pagan/' + this.paycheck.main()?.id);
+  }
+
   /** A goal without a monthly amount only needs that; without goals, it starts with one. */
   startSaving(): void {
-    const goal = this.paycheck.savings()[0];
+    const goal = this.paycheck.goalSavings()[0];
     if (!goal) {
       this.nav.navigateForward('/savings/add?desde=quincena');
       return;
