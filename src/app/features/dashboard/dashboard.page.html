@@ -52,6 +52,21 @@
   </ion-refresher>
 
   <div class="app-container">
+    @if (household.actionableInvitations().length > 0) {
+      <div class="invitation-notice" role="status">
+        <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+        <div class="invitation-notice-text">
+          <strong>Tu pareja te invitó a su hogar</strong>
+          @if (household.isInHousehold()) {
+            <span>Ya tienes uno. Elige cuál usar en Ajustes.</span>
+          } @else {
+            <span>Responde la invitación en Ajustes.</span>
+          }
+        </div>
+        <button type="button" (click)="goToSettings()">Ir a Ajustes</button>
+      </div>
+    }
+
     @if (activeTab === 'presupuesto') {
       <app-presupuesto-tab
         (navigateToEmergencia)="navigateToTab('emergencia')"

@@ -24,7 +24,8 @@ import {
   homeOutline,
   personOutline,
   peopleOutline,
-  flameOutline
+  flameOutline,
+  mailOutline
 } from 'ionicons/icons';
 
 import { ProfileService } from '../../core/services/profile.service';
@@ -99,7 +100,8 @@ export class DashboardPage implements OnInit {
       homeOutline,
       personOutline,
       peopleOutline,
-      flameOutline
+      flameOutline,
+      mailOutline
     });
   }
 
@@ -118,6 +120,7 @@ export class DashboardPage implements OnInit {
       this.cancellableExpenses.loadExpenses(),
       this.shortTermGoals.loadGoals(),
       this.household.loadHousehold(),
+      this.household.loadInvitations(),
       this.debts.loadDebts()
     ]);
   }
