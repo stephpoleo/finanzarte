@@ -805,6 +805,7 @@
       }
 
       &.clickable {
+        min-height: 44px;
         cursor: pointer;
         margin: 0 -12px;
         padding: 12px;
