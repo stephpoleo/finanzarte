@@ -61,7 +61,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
         </ion-buttons>
         <ion-title>{{ isEditing() ? 'Editar' : 'Agregar' }} Gasto</ion-title>
         <ion-buttons slot="end">
-          <ion-button (click)="save()" [disabled]="isSaving() || !isValid()">
+          <ion-button (click)="save()" [disabled]="isLoading() || isSaving() || !isValid()">
             @if (isSaving()) {
               <ion-spinner name="crescent"></ion-spinner>
             } @else {
@@ -73,6 +73,11 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
     </ion-header>
 
     <ion-content class="ion-padding">
+      @if (isLoading()) {
+        <div class="loading">
+          <ion-spinner name="crescent"></ion-spinner>
+        </div>
+      } @else {
       <ion-list>
         <!-- Name -->
         <ion-item>
@@ -143,7 +148,7 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
       <ion-button
         expand="block"
         (click)="save()"
-        [disabled]="isSaving() || !isValid()"
+        [disabled]="isLoading() || isSaving() || !isValid()"
         class="save-button"
       >
         @if (isSaving()) {
@@ -152,9 +157,16 @@ import { Expense, ExpenseType, ExpenseCategory, EXPENSE_CATEGORIES } from '../..
           {{ isEditing() ? 'Guardar Cambios' : 'Agregar Gasto' }}
         }
       </ion-button>
+      }
     </ion-content>
   `,
   styles: [`
+    .loading {
+      display: flex;
+      justify-content: center;
+      padding: 48px 0;
+    }
+
     ion-list {
       margin-bottom: 24px;
     }
@@ -206,6 +218,7 @@ export class ExpenseFormPage implements OnInit {
 
   isEditing = signal(false);
   isSaving = signal(false);
+  isLoading = signal(false);
   expenseId: string | null = null;
 
   categories = EXPENSE_CATEGORIES;
@@ -220,25 +233,51 @@ export class ExpenseFormPage implements OnInit {
     addIcons({ saveOutline, peopleOutline });
   }
 
-  ngOnInit(): void {
+  async ngOnInit(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
 
     if (id) {
       this.expenseId = id;
       this.isEditing.set(true);
-      this.loadExpense(id);
+      await this.loadExpense(id);
     } else {
       // Check for type query param
       const typeParam = this.route.snapshot.queryParamMap.get('type');
       if (typeParam === 'fixed' || typeParam === 'variable') {
         this.type = typeParam;
       }
+      // Opened directly: without the household, the shared toggle never shows.
+      if (this.household.loadStatus() !== 'ready') {
+        await this.household.loadHousehold();
+      }
     }
   }
 
-  private loadExpense(id: string): void {
-    const expense = this.expenseService.expenses().find(e => e.id === id);
-    if (expense) {
+  private async loadExpense(id: string): Promise<void> {
+    const find = () => this.expenseService.expenses().find(e => e.id === id);
+
+    // After a reload nothing is in memory yet. Wait for the household too:
+    // saving before knowing the shared status could unshare the expense.
+    if (!find() || this.household.loadStatus() !== 'ready') {
+      this.isLoading.set(true);
+      await Promise.all([
+        this.expenseService.loadExpenses(),
+        this.household.loadHousehold()
+      ]);
+      this.isLoading.set(false);
+    }
+
+    const expense = find();
+    if (!expense) {
+      const toast = await this.toastController.create({
+        message: 'No se pudo cargar el gasto',
+        duration: 2000,
+        position: 'bottom',
+        color: 'danger'
+      });
+      await toast.present();
+      this.router.navigate(['/expenses']);
+    } else {
       this.name = expense.name;
       this.amount = expense.amount;
       this.type = expense.type;
