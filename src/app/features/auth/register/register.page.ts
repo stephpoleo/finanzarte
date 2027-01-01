@@ -313,9 +313,16 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
         --padding-end: 8px;
       }
 
+      /* The narrowest phones need the room for the text */
+      @media (max-width: 340px) {
+        .birthdate-item ion-icon[slot='start'] {
+          display: none;
+        }
+      }
+
       .birthdate-item ion-label {
         color: #9ca3af;
-        font-size: 1rem;
+        font-size: min(1rem, 4.5vw);
         flex: 1;
       }
 
@@ -328,7 +335,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
         color: white;
         border-radius: 8px;
         padding: 6px 12px;
-        font-size: 0.875rem;
+        font-size: min(0.875rem, 3.9vw);
       }
 
       ion-input-password-toggle {

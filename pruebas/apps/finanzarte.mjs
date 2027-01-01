@@ -48,6 +48,9 @@ async function persona(nombre, correo) {
       await p.locator('ion-button.submit-button').click();
       const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
       yo.token = s?.access_token; yo.id = s?.user?.id;
+      // Al entrar por primera vez, el inicio lleva a las tres preguntas de la quincena.
+      await yo.abrir('/dashboard');
+      await p.waitForURL((u) => u.pathname === '/quincena');
       await yo.abrir('/dashboard');
       return yo.token && p.url().includes('/dashboard');
     },
@@ -458,6 +461,10 @@ try {
     for (const g of [suya, deBeto]) await pool.query('insert into savings_deposits (goal_id, user_id, amount) values ($1, $2, 10)', [g, beto.id]);
     await pool.query('insert into savings_deposits (goal_id, user_id, amount) values ($1, $2, 5)', [deBeto, vieja.id]);
     await api(vieja.token, 'POST', 'income_sources', { user_id: vieja.id, name: 'Sueldo', amount: 1, frequency: 'monthly' });
+    const ahora = new Date().toISOString().slice(0, 7) + '-01';
+    await pool.query("insert into pay_corrections (user_id, frequency, period_start, amount) values ($1, 'monthly', $2, 7)", [vieja.id, ahora]);
+    for (const [de, a] of [[vieja, beto], [beto, vieja]])
+      await pool.query('insert into household_transfers (household_id, month, from_user, to_user, amount) values ($1, $2, $3, $4, 3)', [hogar, ahora, de.id, a.id]);
     const resto = async () => (await pool.query(`select (select count(*)::int from auth.users) u, (select count(*)::int from expenses where user_id <> $1) g,
       (select count(*)::int from income_sources where user_id <> $1) i`, [vieja.id])).rows[0];
     const lasMetas = async () => (await pool.query('select id, household_id h, current_amount m from savings_goals order by id')).rows;
@@ -477,6 +484,8 @@ try {
     if (!(await vieja.ve('Tu cuenta se eliminó'))) throw new Error('no avisó: ' + (await vieja.p.locator('ion-alert').allInnerTexts()).join(' / '));
     await vieja.p.locator('ion-alert button', { hasText: 'Entendido' }).click();
     await vieja.p.waitForURL((u) => u.pathname === '/auth/login');
+    const enTelefono = await vieja.p.evaluate((id) => Object.entries(localStorage).filter((x) => x.join().includes(id)).map(([c]) => c), vieja.id);
+    if (enTelefono.length) throw new Error(`quedó en el teléfono: ${enTelefono}`);
 
     // Busca su id y su correo en todas las columnas de todas las tablas.
     const { rows: tablas } = await pool.query("select relname t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'");

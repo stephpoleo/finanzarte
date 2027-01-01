@@ -14,6 +14,9 @@ export class ExpenseService {
 
   expenses = computed(() => this.expensesData());
 
+  /** False until a load succeeds: an empty list may just be a failed one. */
+  loaded = signal(false);
+
   fixedExpenses = computed(() =>
     this.expensesData().filter(e => e.type === 'fixed')
   );
@@ -42,6 +45,7 @@ export class ExpenseService {
   ) {
     if (this.env.isDevMode) {
       this.expensesData.set([...MOCK_EXPENSES]);
+      this.loaded.set(true);
     }
   }
 
@@ -65,10 +69,12 @@ export class ExpenseService {
 
     if (error) {
       console.error('Error loading expenses:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.expensesData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 

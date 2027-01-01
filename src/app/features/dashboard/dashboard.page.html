@@ -70,6 +70,22 @@
     }
 
     @if (activeTab === 'presupuesto') {
+      @if (paycheck.ready()) {
+        <button type="button" class="paycheck-entry" (click)="goToPaycheck()">
+          <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
+          <span>
+            @if (incomeSources.incomeSources().length) {
+              <span>{{ paycheck.free() < 0 ? 'Te faltan' : 'Puedes gastar' }}</span>
+              <strong class="paycheck-amount">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</strong>
+              <span>{{ paycheck.labels().until }}</span>
+            } @else {
+              <strong>¿Cuánto puedes gastar?</strong>
+              <span>Responde tres preguntas, una sola vez.</span>
+            }
+          </span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </button>
+      }
       <app-presupuesto-tab
         (navigateToEmergencia)="navigateToTab('emergencia')"
         (navigateToAhorros)="navigateToTab('ahorros')">

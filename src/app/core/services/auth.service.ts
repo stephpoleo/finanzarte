@@ -244,6 +244,7 @@ export class AuthService {
     }
 
     localStorage.removeItem(`finanzarte-semana-${userId}`);
+    localStorage.removeItem(`finanzarte-inicio-${userId}`);
     this.forgetSession();
     return { error: null };
   }

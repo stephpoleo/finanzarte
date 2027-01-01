@@ -39,8 +39,9 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
         <h2>2. Qué datos usamos</h2>
         <ul>
           <li><strong>De tu cuenta:</strong> nombre, correo, fecha de nacimiento y contraseña. La contraseña se guarda cifrada y no podemos verla. También guardamos qué versión de este aviso aceptaste y cuándo.</li>
-          <li><strong>Financieros y patrimoniales, los que tú escribes:</strong> ingresos y sueldo, gastos, deudas y tarjetas (saldo, límite, tasa y fechas), ahorros y metas, inversiones, fondo de emergencia y datos para tu retiro.</li>
-          <li><strong>De tu hogar:</strong> con quién lo compartes, qué gastos y metas compartes y cómo los dividen.</li>
+          <li><strong>Financieros y patrimoniales, los que tú escribes:</strong> ingresos y sueldo, cada cuándo y cuánto te pagan, los pagos que corriges, gastos, deudas y tarjetas (saldo, límite, tasa y fechas), ahorros y metas, inversiones, fondo de emergencia y datos para tu retiro.</li>
+          <li><strong>De tu hogar:</strong> con quién lo compartes, qué gastos y metas compartes, cómo los dividen, quién paga cada gasto y lo que marcas como ya pasado a tu pareja, con su monto y mes.</li>
+          <li><strong>De tu recibo de nómina, si decides usarlo:</strong> cada cuándo y cuánto te pagan, solo cuando lo confirmas. El archivo se lee en tu teléfono: no lo recibimos ni lo guardamos.</li>
           <li><strong>De la persona que invitas:</strong> su correo. Invítala solo si está de acuerdo.</li>
           <li><strong>De uso, si lo aceptas:</strong> las acciones que se describen en la sección 5.</li>
         </ul>
@@ -51,7 +52,7 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
         <p><strong>Necesario para que la app funcione:</strong></p>
         <ul>
           <li>Crear tu cuenta, iniciar sesión y recuperar tu contraseña.</li>
-          <li>Guardar y calcular tu presupuesto, deudas, ahorros, inversiones y retiro.</li>
+          <li>Guardar y calcular tu presupuesto, cuánto puedes gastar hasta tu próximo pago, deudas, ahorros, inversiones y retiro.</li>
           <li>Compartir gastos y metas con tu pareja, si creas un hogar o te unes a uno.</li>
           <li>Proteger la app y atender tus solicitudes.</li>
         </ul>
@@ -62,14 +63,14 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
         <p>Negarte a lo opcional no afecta tu cuenta. No vendemos tus datos ni los usamos para publicidad.</p>
 
         <h2>4. Qué ve tu pareja</h2>
-        <p>Si compartes un hogar, tu pareja puede ver tu nombre, tu ingreso mensual total, los gastos que marques como compartidos y las metas de ahorro compartidas, con sus aportaciones. También puede modificar esas metas.</p>
-        <p>Tus demás gastos, tus deudas y tus inversiones no se le muestran. Al salir del hogar, dejas de compartir tus gastos y tus metas.</p>
+        <p>Si compartes un hogar, tu pareja puede ver tu nombre, tu ingreso mensual total, los gastos que marques como compartidos, quién los paga y en qué quincena, el dinero que marques como ya pasado y las metas de ahorro compartidas, con sus aportaciones. También puede modificar esas metas.</p>
+        <p>Tus demás gastos, tus deudas, tus inversiones, cada cuándo te pagan y los pagos que corriges no se le muestran. Al salir del hogar, dejas de compartir tus gastos y tus metas.</p>
 
         <h2>5. Cómo medimos el uso</h2>
         <p>Solo si lo aceptas, usamos PostHog para saber si la app sirve. Registramos únicamente estas acciones: registro, hogar creado, invitación enviada, invitación aceptada, primer gasto, gasto compartido y regreso a la semana.</p>
         <p>Cada registro lleva la fecha y hora, un código interno de tu cuenta y, si tienes un hogar, el código interno del hogar. Con el código del hogar contamos parejas y no solo personas. Los códigos no muestran tu nombre, pero nosotros sí podríamos relacionarlos contigo. En el regreso también enviamos el número de semana desde tu registro.</p>
         <p>No enviamos a PostHog montos, nombres, correos ni nombres de gastos. No grabamos tu pantalla, no registramos todo lo que tocas y no usamos cookies de PostHog. PostHog recibe tu dirección IP al conectarse, como cualquier servicio en internet, pero está configurado para descartarla y no calcular tu ubicación.</p>
-        <p>En tu teléfono guardamos un número de semana para no contar dos veces el mismo regreso.</p>
+        <p>En tu teléfono guardamos un número de semana para no contar dos veces el mismo regreso, y una marca para no repetirte las preguntas de inicio.</p>
 
         <h2>6. Con quién trabajamos</h2>
         <p>Estos proveedores tratan datos por nuestra cuenta, solo para dar el servicio:</p>

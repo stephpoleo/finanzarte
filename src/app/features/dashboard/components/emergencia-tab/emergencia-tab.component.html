@@ -45,7 +45,7 @@
       </div>
       <div class="emergency-rec">
         <span class="rec-label">Recomendación para ahorro</span>
-        <span class="rec-pct">{{ emergencyRecommendedPct }}% de tu disponible</span>
+        <span class="rec-pct">{{ emergencyRecommendedPct }}% de lo que te queda</span>
         <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}/mes</span>
       </div>
     </div>
@@ -549,7 +549,7 @@
               <label>Categoría</label>
               <select aria-label="Categoría" [(ngModel)]="newCancellable.category">
                 @for (cat of cancellableCategories; track cat.value) {
-                  <option [value]="cat.value">{{ cat.icon }} {{ cat.label }}</option>
+                  <option [value]="cat.value">{{ cat.label }}</option>
                 }
               </select>
             </div>

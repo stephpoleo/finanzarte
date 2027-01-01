@@ -155,14 +155,16 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 
     .expense-main {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 10px;
       margin-bottom: 8px;
     }
 
     .expense-info {
-      flex: 1;
-      min-width: 0;
+      /* When the longest word does not fit next to the amount, the amount goes below */
+      flex: 1 1 0;
+      max-width: 100%;
     }
 
     .expense-name,
@@ -173,7 +175,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
     }
 
     .expense-name {
-      overflow-wrap: anywhere;
+      overflow-wrap: break-word;
     }
 
     .expense-cat {
@@ -182,6 +184,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
     }
 
     .expense-values {
+      margin-left: auto;
       flex-shrink: 0;
       text-align: right;
     }
