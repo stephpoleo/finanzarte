@@ -25,7 +25,7 @@ import { ExpenseService } from '../../core/services/expense.service';
 import { HouseholdService } from '../../core/services/household.service';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { PaycheckService } from '../../core/services/paycheck.service';
-import { PaycheckItem, PaycheckSaving, PayPeriod } from '../../models';
+import { mainIncome, PaycheckItem, PaycheckSaving, PayPeriod } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 import { FirstStepsComponent } from './first-steps.component';
@@ -78,6 +78,8 @@ export class PaycheckPage implements ViewWillEnter {
   dueNow = computed(() => this.paycheck.items().filter(i => i.mine > 0));
   /** Paid with the other payment of the month */
   dueLater = computed(() => this.paycheck.items().filter(i => i.mine === 0 && i.monthly > 0));
+  /** A payslip must not overwrite a rent, even if it brings in more */
+  salary = computed(() => mainIncome(this.paycheck.salaries()) ?? this.paycheck.main());
   isVariable = computed(() => !!this.paycheck.main()?.is_variable);
   partLabel = computed(() => ({ weekly: 'Una parte cada semana', biweekly: 'La mitad en cada quincena', monthly: '' })[this.paycheck.cycle().frequency]);
 

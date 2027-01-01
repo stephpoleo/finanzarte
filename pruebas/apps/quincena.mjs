@@ -281,6 +281,86 @@ try {
       && (await ingreso(sol)) === 'monthly 24000  false 4' && (await hastaCuando('2027-01-29', 'Para todo febrero'));
   });
 
+  // ---------- Un solo lugar para cambiar el sueldo ----------
+  const sueldo = sol.p.locator('app-pay-schedule-page');
+  const tarjetaIngresos = sol.p.locator('.income-card');
+  const ingresos = async () => (await filas(`select name || ' ' || frequency || ' ' || amount as i from income_sources where user_id = $1 order by 1`, [sol.id])).map((x) => x.i.replace(/\.00$/, '')).join();
+  const tarjetaDice = (t) => hasta(async () => (await tarjetaIngresos.innerText()).includes(t));
+  const enSueldo = async (t) => {
+    const esta = await hasta(async () => (await sueldo.innerText()).includes(t));
+    await sol.p.waitForTimeout(500); // que termine de entrar la pantalla
+    return esta && !(await tarjetaIngresos.locator('input').count());
+  };
+  const aMano = async (frecuencia, monto) => {
+    await sueldo.getByRole('button', { name: frecuencia }).click();
+    await sueldo.locator('input[name=amount]').fill(monto);
+  };
+  await paso('El lápiz del sueldo abre "¿Cómo te pagan?", y volver no cambia nada', async () => {
+    await sol.dia('2027-01-05');
+    await sol.abrir('/dashboard');
+    await tarjetaIngresos.getByLabel('Editar Sueldo').click();
+    if (!(await enSueldo('Sueldo, hoy: $24,000.00 al mes')) || !(await sueldo.getByRole('button', { name: 'Usar mi recibo de nómina' }).isVisible())) return false;
+    await sol.foto('11-cambiar-sueldo');
+    await sueldo.getByRole('button', { name: 'Cancelar' }).click();
+    await sueldo.waitFor({ state: 'detached' });
+    return (await ingresos()) === 'Sueldo monthly 24000' && tarjetaDice('$24,000.00/mes');
+  });
+  await paso('Esa pantalla sirve al recargarla; lo guardado se ve en el inicio y en lo que usan las demás pestañas', async () => {
+    await tarjetaIngresos.getByLabel('Editar Sueldo').click();
+    await enSueldo('hoy');
+    await sol.p.reload();
+    if (!(await enSueldo('Sueldo, hoy: $24,000.00 al mes'))) return false;
+    await aMano('Cada quincena', '13000');
+    await sueldo.locator('input[name=name]').fill('Salario');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    if (!(await tarjetaDice('$13,000.00/quincena')) || (await ingresos()) !== 'Salario biweekly 13000') return false;
+    await tarjetaIngresos.getByLabel('Editar Salario').click();
+    await enSueldo('hoy');
+    await aMano('Cada quincena', '12500');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    return (await tarjetaDice('$12,500.00/quincena')) && hasta(async () =>
+      Number((await filas('select emergency_monthly_income as m from user_settings where user_id = $1', [sol.id]))[0]?.m) === 25000);
+  });
+  await paso('Los otros ingresos se agregan y cambian en el inicio, aunque sean mayores que el sueldo', async () => {
+    await tarjetaIngresos.getByLabel('Agregar ingreso').click();
+    if ((await tarjetaIngresos.innerText()).includes('Agregar mi sueldo')) return false;
+    await tarjetaIngresos.getByLabel('Nombre').fill('Renta del local');
+    await tarjetaIngresos.getByLabel('Monto').fill('30000');
+    await tarjetaIngresos.getByRole('button', { name: 'Agregar', exact: true }).click();
+    await tarjetaDice('Renta del local');
+    await sol.foto('12-varios-ingresos');
+    await tarjetaIngresos.getByLabel('Editar Renta del local').click();
+    await tarjetaIngresos.getByLabel('Monto').fill('31000');
+    await tarjetaIngresos.getByLabel('Guardar').click();
+    if (!(await hasta(async () => (await ingresos()) === 'Renta del local monthly 31000,Salario biweekly 12500')) || new URL(sol.p.url()).pathname !== '/dashboard') return false;
+    await sol.abrir('/quincena');
+    await sol.boton('Cambiar lo que cobras').click();
+    await sol.boton('Cambiar cómo cobro siempre').click();
+    return sol.ve('Salario, hoy: $12,500.00 cada quincena'); // un recibo nunca cambia la renta
+  });
+  await paso('Con una renta y sin sueldo, se puede agregar el sueldo sin tocar la renta', async () => {
+    await pool.query(`delete from income_sources where user_id = $1 and name = 'Salario'`, [sol.id]);
+    await sol.abrir('/dashboard');
+    await tarjetaIngresos.getByLabel('Agregar ingreso').click();
+    await sol.foto('13-otro-ingreso');
+    await tarjetaIngresos.getByRole('button', { name: 'Agregar mi sueldo' }).click();
+    await enSueldo('¿Cómo te pagan?');
+    if (/hoy:|Pregunta/.test(await sueldo.innerText())) return false;
+    await aMano('Una vez al mes', '20000');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    return (await tarjetaDice('$51,000.00')) && (await ingresos()) === 'Renta del local monthly 31000,Sueldo monthly 20000';
+  });
+  await paso('Sin ingresos, el inicio ofrece agregar el sueldo; un ingreso borrado no se convierte en otro', async () => {
+    const [{ id }] = await filas(`select id from income_sources where user_id = $1 and name = 'Sueldo'`, [sol.id]);
+    await pool.query('delete from income_sources where user_id = $1', [sol.id]);
+    await sol.abrir('/como-te-pagan/' + id);
+    if (!(await hasta(async () => new URL(sol.p.url()).pathname === '/dashboard')) || !(await tarjetaDice('Con tu recibo de nómina o a mano'))) return false;
+    await sol.p.waitForTimeout(500);
+    await sol.foto('14-sin-ingresos');
+    await tarjetaIngresos.getByRole('button', { name: 'Agregar mi sueldo' }).click();
+    return (await sol.ve('Pregunta 1 de 3')) && (await sol.ve('Usar mi recibo de nómina'));
+  });
+
   // ---------- En pareja ----------
   await api(ana.token, 'POST', 'income_sources', { user_id: ana.id, name: 'Sueldo', amount: 30000, frequency: 'monthly' });
   await api(beto.token, 'POST', 'income_sources', { user_id: beto.id, name: 'Sueldo', amount: 11000, month_end_amount: 9000, frequency: 'biweekly' });

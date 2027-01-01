@@ -31,7 +31,7 @@
     } @else {
       <section class="page-card result" [class.short]="paycheck.free() < 0" aria-labelledby="free-title">
         @if (editing() === 'schedule') {
-          <app-pay-schedule [source]="paycheck.main()" (saved)="scheduleSaved()" (cancelled)="editing.set('')" />
+          <app-pay-schedule [source]="salary()" (saved)="scheduleSaved()" (cancelled)="editing.set('')" />
         } @else {
           <div class="card-head">
             <span class="card-icon"><ion-icon aria-hidden="true" name="wallet-outline"></ion-icon></span>

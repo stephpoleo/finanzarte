@@ -41,7 +41,7 @@ type Kind = 'same' | 'two' | 'varies';
         <button type="button" class="secondary-btn other-btn" aria-describedby="other-note" [disabled]="saving() || reading()" (click)="other.click()">{{ reading() ? 'Leyendo…' : 'Agregar el otro recibo' }}</button>
       }
     } @else if (!frequencyChosen()) {
-      @if (!source()) {
+      @if (guided()) {
         <p class="step">Pregunta 1 de 3</p>
       }
       @if (payslipAmount()) {
@@ -49,6 +49,9 @@ type Kind = 'same' | 'two' | 'varies';
         <p class="card-note" role="status">Leímos que cobras {{ amount | currencyMxn }}. Solo falta este dato.</p>
       } @else {
         <h2 #title tabindex="-1">¿Cómo te pagan?</h2>
+        @if (source(); as now) {
+          <p class="current">{{ now.name }}, hoy: <strong>{{ now.is_variable ? 'al menos ' : '' }}{{ now.amount | currencyMxn }}{{ now.frequency === 'biweekly' && now.month_end_amount != null ? ' y ' + (now.month_end_amount | currencyMxn) : '' }}</strong> {{ unit() }}</p>
+        }
         <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono y no lo guardamos.</p>
         <input #file type="file" hidden multiple [accept]="accept" (change)="readFiles(file)" />
         <button type="button" class="primary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
@@ -63,10 +66,10 @@ type Kind = 'same' | 'two' | 'varies';
           <button type="button" class="choice" [class.active]="source() && frequency() === f.value" (click)="choose(f.value)">{{ f.label }}</button>
         }
       </div>
-      <button type="button" class="text-btn" (click)="cancelled.emit()">{{ source() ? 'Cancelar' : 'Ahora no' }}</button>
+      <button type="button" class="text-btn" (click)="cancelled.emit()">{{ guided() ? 'Ahora no' : 'Cancelar' }}</button>
     } @else {
       <form (ngSubmit)="save()">
-        @if (!source()) {
+        @if (guided()) {
           <p class="step">Pregunta 2 de 3</p>
         }
         <h2 #title tabindex="-1" id="amount-question">¿Cuánto te pagan {{ unit() }}?</h2>
@@ -103,15 +106,23 @@ type Kind = 'same' | 'two' | 'varies';
           </div>
         }
 
+        @if (source()) {
+          <label class="field"><span>Nombre de este ingreso</span><input type="text" name="name" maxlength="100" [(ngModel)]="name" /></label>
+        }
+
         @if (message()) {
           <p class="form-error" role="alert">{{ message() }}</p>
         }
-        <button type="submit" class="primary-btn" [disabled]="saving()">{{ source() ? 'Guardar' : 'Seguir' }}</button>
+        <button type="submit" class="primary-btn" [disabled]="saving()">{{ guided() ? 'Seguir' : 'Guardar' }}</button>
         <button type="button" class="text-btn" (click)="back()">Atrás</button>
       </form>
     }
   `,
   styles: [`
+    :host {
+      display: block;
+    }
+
     .other-note {
       margin: 16px 0 0;
       padding-top: 16px;
@@ -123,6 +134,14 @@ type Kind = 'same' | 'two' | 'varies';
 
     .other-btn {
       margin-top: 10px;
+    }
+
+    .current {
+      margin: 8px 0 0;
+      font-size: 0.9375rem;
+      line-height: 1.4;
+      color: #1f2937;
+      overflow-wrap: anywhere;
     }
 
     .by-hand {
@@ -143,6 +162,8 @@ export class PayScheduleComponent implements OnInit {
   source = input<IncomeSource | null>(null);
   saved = output<void>();
   cancelled = output<void>();
+  /** Part of the three questions of who starts */
+  guided = input(false);
 
   private title = viewChild<ElementRef<HTMLElement>>('title');
 
@@ -152,6 +173,7 @@ export class PayScheduleComponent implements OnInit {
   weekday = signal(5);
   amount = 0;
   monthEndAmount = 0;
+  name = '';
   saving = signal(false);
   message = signal('');
 
@@ -201,6 +223,7 @@ export class PayScheduleComponent implements OnInit {
     if (!source) return;
     this.frequency.set(source.frequency);
     this.amount = source.amount;
+    this.name = source.name;
     this.monthEndAmount = source.month_end_amount ?? 0;
     this.weekday.set(source.pay_weekday ?? 5);
     this.kind.set(source.is_variable ? 'varies' : source.month_end_amount != null ? 'two' : 'same');
@@ -304,7 +327,7 @@ export class PayScheduleComponent implements OnInit {
     };
     const source = this.source();
     const { error } = source
-      ? await this.incomeSources.updateIncomeSource(source.id, schedule)
+      ? await this.incomeSources.updateIncomeSource(source.id, { ...schedule, name: this.name.trim() || source.name })
       : await this.incomeSources.addIncomeSource({ name: 'Sueldo', ...schedule });
     this.saving.set(false);
 

@@ -55,14 +55,20 @@
       }
     }
     @if (!isHouseholdMode && incomeSources.incomeSources().length === 0 && !showIncomeForm) {
-      <p class="income-empty">Agrega tus fuentes de ingreso</p>
+      <p class="income-empty">Con tu recibo de nómina o a mano. Para otros ingresos, como una renta, toca el botón +.</p>
+      <button type="button" class="btn-primary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
     }
 
     @if (showIncomeForm && !isHouseholdMode) {
       <div class="income-form">
+        <p class="income-form-title">Otro ingreso</p>
+        @if (!paycheck.salaries().length) {
+          <p class="income-empty">¿Es tu sueldo? Agrégalo con tu recibo de nómina o a mano.</p>
+          <button type="button" class="btn-secondary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
+        }
         <div class="form-field">
           <label>Nombre</label>
-          <input aria-label="Nombre" type="text" [(ngModel)]="newIncome.name" placeholder="Ej: Salario"/>
+          <input aria-label="Nombre" type="text" [(ngModel)]="newIncome.name" placeholder="Ej.: Renta, trabajo extra"/>
         </div>
         <div class="form-field">
           <label>Monto</label>
@@ -121,7 +127,7 @@
               <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
               <div class="income-item-info">
                 <span class="income-item-name">{{ income.name }}</span>
-                <span class="income-item-badge">{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
+                <span class="income-item-badge">{{ income.is_variable ? 'Al menos ' : '' }}{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
               </div>
               <div class="row-actions">
                 <button type="button" class="row-action" (click)="startEditIncome(income)" [attr.aria-label]="'Editar ' + income.name">

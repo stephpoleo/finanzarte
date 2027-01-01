@@ -15,6 +15,7 @@ import {
   incomeInCycle,
   isSavingExpense,
   mainIncome,
+  salariesOf,
   monthlyToCycle,
   PayCorrection,
   PaycheckItem,
@@ -49,6 +50,8 @@ export class PaycheckService {
   private recordsLoaded = signal(this.env.isDevMode);
 
   main = computed(() => mainIncome(this.incomeSources.incomeSources()));
+  /** Changed in one place, with a payslip or by hand. Other incomes are edited in the start page. */
+  salaries = computed(() => salariesOf(this.incomeSources.incomeSources()));
   cycle = computed(() => payCycleOf(this.today(), this.main()));
   labels = computed(() => cycleLabels(this.cycle()));
   month = computed(() => toDateKey(new Date(this.today().getFullYear(), this.today().getMonth(), 1)));

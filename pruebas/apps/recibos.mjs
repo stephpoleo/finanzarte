@@ -209,6 +209,15 @@ try {
     await p.locator('.free-amount').waitFor();
     return hasta(async () => (await ingresos()) === 'weekly 2800  false 4');
   });
+  await paso('Desde el inicio, el lápiz del sueldo también lo actualiza con un recibo', async () => {
+    await abrir('/dashboard');
+    await p.getByLabel('Editar Sueldo').click();
+    const pantalla = p.locator('app-pay-schedule-page');
+    await pantalla.locator('input[type=file]').first().setInputFiles(xml({ periodo: '04', pago: '2027-01-15', total: 9000, menos: 800 }));
+    await pantalla.getByRole('button', { name: 'Sí, es correcto' }).click();
+    await pantalla.waitFor({ state: 'detached' });
+    return (await hasta(async () => (await ingresos()).startsWith('biweekly 8200 '))) && (await p.locator('.income-card').innerText()).includes('$8,200.00/quincena');
+  });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
   await navegador.close();

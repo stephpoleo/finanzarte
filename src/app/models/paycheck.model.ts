@@ -159,3 +159,14 @@ export function cycleLabels(cycle: PayCycle): { title: string; until: string } {
   const date = cycle.nextPayday.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
   return { title, until: `Hasta tu próximo pago, el ${date}` };
 }
+
+const SALARY_NAME = /sueldo|salario|nomina/;
+const OTHER_INCOME_NAME = /\brentas?\b|alquiler|extra/;
+
+/** Incomes that a payslip can fill. By name or, without one, the income that brings in the most. */
+export function salariesOf(sources: IncomeSource[]): IncomeSource[] {
+  const named = sources.filter(s => SALARY_NAME.test(plain(s.name)));
+  if (named.length) return named;
+  const main = mainIncome(sources.filter(s => !OTHER_INCOME_NAME.test(plain(s.name))));
+  return main ? [main] : [];
+}

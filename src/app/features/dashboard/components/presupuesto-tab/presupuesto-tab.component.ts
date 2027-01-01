@@ -2,7 +2,7 @@ import { Component, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { IonIcon } from '@ionic/angular/standalone';
+import { IonIcon, NavController } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   cashOutline,
@@ -130,7 +130,8 @@ export class PresupuestoTabComponent implements OnInit {
     public household: HouseholdService,
     public debts: DebtService,
     public paycheck: PaycheckService,
-    private confirmDelete: ConfirmDeleteService
+    private confirmDelete: ConfirmDeleteService,
+    private nav: NavController
   ) {
     addIcons({
       cashOutline,
@@ -384,7 +385,17 @@ export class PresupuestoTabComponent implements OnInit {
     this.syncEmergencySettings();
   }
 
+  /** Without any income, the three questions also ask for the expenses. */
+  addSalary(): void {
+    this.nav.navigateForward(this.incomeSources.incomeSources().length ? '/como-te-pagan/nuevo' : '/quincena');
+  }
+
+  /** The salary has one place to change it; the other incomes are edited here. */
   startEditIncome(income: IncomeSource): void {
+    if (this.paycheck.salaries().some(s => s.id === income.id)) {
+      this.nav.navigateForward(`/como-te-pagan/${income.id}`);
+      return;
+    }
     this.editingIncomeId = income.id;
     this.editIncome = {
       name: income.name,

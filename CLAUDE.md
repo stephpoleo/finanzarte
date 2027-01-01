@@ -33,6 +33,7 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - `src/app/features/`: pantallas (tablero, gastos, ahorros, sueldo, ajustes, acceso).
 - `src/app/core/services/`: datos y cálculos. Hogar y gastos compartidos: `household.service.ts`. Impuestos: `tax-calculation.service.ts`.
 - `src/app/core/services/paycheck.service.ts` y `features/paycheck/`: "Disponible" hasta el próximo pago (semana, quincena o mes), después de los pagos y de lo que cada meta aparta al mes, saldo mensual con la pareja y las tres preguntas de quien empieza. No pide datos en cada pago.
+- `features/paycheck/pay-schedule.page.ts` (`/como-te-pagan/:id`): el único lugar para cambiar el sueldo desde el inicio. Los otros ingresos se editan en Presupuesto; `salariesOf` decide cuál es cuál.
 - `features/paycheck/payslip.ts` y `payslip-reader.ts`: leen recibos de nómina (XML del SAT o PDF con texto) en el teléfono; el archivo no se envía ni se guarda. pdf.js se descarga de `assets/pdfjs/` solo al subir un PDF. Prueba solo con recibos inventados.
 - `src/app/core/services/analytics.service.ts`: lo único que se mide (PostHog), 7 eventos. Sin `POSTHOG_KEY` no envía nada.
 - `supabase/schema.sql` y `supabase/migrations/`: la base. Se aplican a mano en Supabase.
