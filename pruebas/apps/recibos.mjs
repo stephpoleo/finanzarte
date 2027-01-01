@@ -47,6 +47,17 @@ const PDF = {
   sinRitmo: await pdf(`<h1>Recibo de nómina</h1>${conceptos}<p>Neto a recibir $7,500.00</p>`),
   sinMonto: await pdf(`<h1>Recibo de nómina</h1><p>Periodicidad: Quincenal</p>${conceptos}<p>Total percepciones: $9,000.00</p><p>Total deducciones: $1,500.00</p>`),
   sinDia: await pdf(`<h1>Recibo de nómina semanal</h1>${conceptos}<p>Neto pagado: $2,800.00</p>`),
+  // "Neto a / pagar" en dos renglones con la cifra en medio, y espacios dentro de otras cifras
+  partido: await pdf(`<style>p{position:absolute;margin:0;white-space:nowrap;font-size:8px}</style>${[
+    [40, 40, 'Nombre: PERSONA INVENTADA'], [40, 60, 'Tipo de nómina: O'], [380, 60, 'Forma de pago: Transferencia'],
+    [40, 75, 'Periodo de pago: 2027-01-01 al 2027-01-15'], [380, 75, 'Fecha de pago: 2027-01-15'], [40, 90, 'SD: 600.00'], [380, 90, 'Periodicidad de pago: Quincenal'],
+    [190, 120, 'Percepciones'], [540, 120, 'Deducciones'], [110, 140, 'P001'], [180, 140, '001 Sueldo'], [350, 140, '9, 000.00'], [500, 140, 'ISR'], [700, 140, '1, 500.00'],
+    [124, 160, 'Total percepciones'], [355, 160, '9, 000.00'], [497, 160, 'Total deducciones'], [704, 160, '1, 500.00'],
+    [56, 180, 'Importe'], [116, 184, 'SIETE MIL QUINIENTOS PESOS'], [504, 180, 'Neto a'], [626, 186, '$ 7,500.00'], [62, 192, 'letra'], [116, 194, '00/100 M.N.'], [505, 192, 'pagar'],
+    [40, 230, 'Texto legal inventado que también menciona el pago neto, las percepciones y las deducciones.'],
+  ].map(([x, y, t]) => `<p style="left:${x}px;top:${y}px">${t}</p>`).join('')}`),
+  // Cifras con espacio y sin "neto": cuadra la resta
+  espacios: await pdf(`<h1>Recibo de nómina</h1><p>Periodicidad: Quincenal</p>${conceptos}<p>Total percepciones: $9, 000.00</p><p>Total deducciones: $1, 500.00</p><p>Total: $7, 500.00</p>`),
   extra: await pdf(`<h1>Recibo de nómina</h1><p>Tipo de nómina: E - Extraordinaria</p>${conceptos}<p>Neto a pagar: $12,000.00</p>`),
   banco: await pdf(`<h1>Estado de cuenta</h1><p>15/01/2027 Depósito de nómina $7,500.00</p><p>Saldo neto $9,100.00</p>`),
   imagen: await pdf('<svg width=200 height=200><rect width=200 height=200 /></svg>'),
@@ -113,6 +124,8 @@ try {
   await entiende('PDF con el valor junto al nombre', PDF.renglones, 'Cobras $7,500.00 cada quincena');
   await entiende('PDF con el valor abajo del título', PDF.columnas, 'Cobras $2,799.50 cada semana, el jueves');
   await entiende('PDF sin "neto": lo acepta solo si la resta cuadra', PDF.sinEtiqueta, 'Cobras $18,000.00 al mes');
+  await entiende('PDF con "Neto a pagar" partido en dos renglones', PDF.partido, 'Cobras $7,500.00 cada quincena');
+  await entiende('PDF con espacios dentro de las cifras', PDF.espacios, 'Cobras $7,500.00 cada quincena');
   await entiende('XML y PDF del mismo pago cuentan una vez', [PDF.renglones, xml({ vales: 800 })], 'Cobras $7,500.00 cada quincena');
 
   // ---------- Lo que no sirve ----------
@@ -129,6 +142,29 @@ try {
   await avisa('Cada 14 días no se confunde con quincena', xml({ periodo: '03' }), 'Te pagan cada 14 días');
   await avisa('Dos empresas no se mezclan', [xml(), xml({ rfc: 'XEXX010101000', pago: '2027-01-29' })], 'dos empresas');
 
+  // ---------- El otro recibo del mes, opcional ----------
+  const otro = (...a) => pagina.locator('input[type=file]').setInputFiles(a);
+  await paso('Con un recibo quincenal ofrece agregar el otro, y nota si es distinto', async () => {
+    await subir(xml());
+    await ve('¿es correcto?');
+    await ve('Agrega también ese recibo. Es opcional.');
+    await foto('4-otro-recibo');
+    await otro(xml());
+    if (!(await ve('Ese recibo es del mismo pago'))) return false;
+    await otro(xml({ tipo: 'E', periodo: '99', pago: '2026-12-20' }));
+    if (!(await ve('pago extraordinario')) || !(await ve('Cobras $7,500.00 cada quincena'))) return false;
+    await otro(xml({ pago: '2027-01-29', total: 9500 }));
+    return (await ve('Cobras $7,500.00 el día 15 y $8,000.00 a fin de mes')) && !(await boton('Agregar el otro recibo').isVisible());
+  });
+  await boton('Corregir').click();
+  await boton('Atrás').click();
+  await paso('A quien cobra por semana o al mes no le pide otro recibo', async () => {
+    await subir(xml({ periodo: '05' }));
+    return (await ve('al mes, ¿es correcto?')) && !(await boton('Agregar el otro recibo').isVisible());
+  });
+  await boton('Corregir').click();
+  await boton('Atrás').click();
+
   // ---------- Solo pregunta lo que falta ----------
   await paso('Si falta cada cuándo, conserva el monto', async () => {
     await subir(PDF.sinRitmo);
@@ -139,7 +175,7 @@ try {
   await boton('Atrás').click();
   await paso('Si falta el monto, no lo inventa y lo pregunta', async () => {
     await subir(PDF.sinMonto);
-    return (await ve('¿Cuánto te pagan cada quincena?')) && (await ve('no dice claro cuánto')) && !+(await pagina.locator('input[name=amount]').inputValue());
+    return (await ve('¿Cuánto te pagan cada quincena?')) && (await ve('leímos que cobras cada quincena, pero no encontramos el monto')) && !+(await pagina.locator('input[name=amount]').inputValue());
   });
   await boton('Atrás').click();
   await paso('Si falta el día de la semana, pregunta solo eso', async () => {

@@ -136,6 +136,30 @@ export function toRows(pieces: TextPiece[]): Row[] {
   });
 }
 
+/** What sits under a cell, in the same column */
+const underneath = (rows: Row[], r: number, cell: Cell) =>
+  rows.slice(r + 1, r + 3).flatMap((line, i) => line.filter(o => o.right > cell.x - 5 && o.x < cell.right + 5).map(o => ({ cell: o, r: r + 1 + i })));
+
+/** The value of a label split in two lines, such as "Neto a" over "pagar", with the figure at its side. */
+function valueOfSplitLabel<T>(rows: Row[], label: RegExp, parse: (text: string) => T | null): T | null {
+  for (const [r, row] of rows.entries()) {
+    for (const top of row) {
+      for (const bottom of underneath(rows, r, top)) {
+        const match = label.exec(`${top.text} ${bottom.cell.text}`);
+        // It has to need both lines: a label in one line was already looked for
+        if (!match || match.index >= top.text.length || match.index + match[0].length <= top.text.length + 1) continue;
+        const right = Math.max(top.right, bottom.cell.right);
+        const beside = rows.slice(r, bottom.r + 1).flat().filter(c => c.x >= right - 5).sort((a, b) => a.x - b.x);
+        for (const c of [...beside, ...underneath(rows, bottom.r, bottom.cell).map(u => u.cell)]) {
+          const value = parse(c.text);
+          if (value !== null) return value;
+        }
+      }
+    }
+  }
+  return null;
+}
+
 /** The value of a label: after it, in the next column, or right below. */
 function valueOf<T>(rows: Row[], label: RegExp, parse: (text: string) => T | null): T | null {
   for (const [r, row] of rows.entries()) {
@@ -144,14 +168,13 @@ function valueOf<T>(rows: Row[], label: RegExp, parse: (text: string) => T | nul
       if (!match) continue;
       const after = cell.text.slice(match.index + match[0].length).replace(/^[\s:.\-–]+/, '');
       const next = row.slice(c + 1).find(other => !/^(\$|:|mxn)$/.test(other.text));
-      const below = rows.slice(r + 1, r + 3).flatMap(line => line.filter(o => o.right > cell.x - 5 && o.x < cell.right + 5));
-      for (const text of [after, next?.text ?? '', ...below.map(o => o.text)]) {
+      for (const text of [after, next?.text ?? '', ...underneath(rows, r, cell).map(u => u.cell.text)]) {
         const value = parse(text);
         if (value !== null) return value;
       }
     }
   }
-  return null;
+  return valueOfSplitLabel(rows, label, parse);
 }
 
 function firstValue<T>(rows: Row[], labels: RegExp[], parse: (text: string) => T | null): T | null {
@@ -162,9 +185,10 @@ function firstValue<T>(rows: Row[], labels: RegExp[], parse: (text: string) => T
   return null;
 }
 
+/** Some payslips leave a space inside the figure: "9, 000.00" */
 function parseMoney(text: string): number | null {
-  const match = /^(?:mxn)?\s*\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d{2})(?!\d)/.exec(text);
-  return match ? Number(match[1].replace(/,/g, '') + match[2]) : null;
+  const match = /^(?:mxn)?\s*\$?\s*(\d{1,3}(?:,\s?\d{3})+|\d+)(\.\d{2})(?!\d)/.exec(text);
+  return match ? Number(match[1].replace(/[,\s]/g, '') + match[2]) : null;
 }
 
 const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'];

@@ -4,7 +4,7 @@ import { IncomeSourceService } from '../../core/services/income-source.service';
 import { IncomeFrequency, IncomeSource, PaySchedule } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
-import { isComplete, PayslipError, PayslipResult } from './payslip';
+import { isComplete, Payslip, PayslipError, PayslipResult, toPaySchedule } from './payslip';
 import { readPayslips } from './payslip-reader';
 
 type Kind = 'same' | 'two' | 'varies';
@@ -33,8 +33,13 @@ type Kind = 'same' | 'two' | 'varies';
       @if (message()) {
         <p class="form-error" role="alert">{{ message() }}</p>
       }
-      <button type="button" class="primary-btn" [disabled]="saving()" (click)="save()">Sí, es correcto</button>
-      <button type="button" class="text-btn" [disabled]="saving()" (click)="correct()">Corregir</button>
+      <button type="button" class="primary-btn" [disabled]="saving() || reading()" (click)="save()">Sí, es correcto</button>
+      <button type="button" class="text-btn" [disabled]="saving() || reading()" (click)="correct()">Corregir</button>
+      @if (canAddOther()) {
+        <p class="other-note" id="other-note">¿La otra quincena te pagan distinto? Agrega también ese recibo. Es opcional.</p>
+        <input #other type="file" hidden multiple [accept]="accept" (change)="readFiles(other, true)" />
+        <button type="button" class="secondary-btn other-btn" aria-describedby="other-note" [disabled]="saving() || reading()" (click)="other.click()">{{ reading() ? 'Leyendo…' : 'Agregar el otro recibo' }}</button>
+      }
     } @else if (!frequencyChosen()) {
       @if (!source()) {
         <p class="step">Pregunta 1 de 3</p>
@@ -45,7 +50,7 @@ type Kind = 'same' | 'two' | 'varies';
       } @else {
         <h2 #title tabindex="-1">¿Cómo te pagan?</h2>
         <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono y no lo guardamos.</p>
-        <input #file type="file" hidden multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf" (change)="readFiles(file)" />
+        <input #file type="file" hidden multiple [accept]="accept" (change)="readFiles(file)" />
         <button type="button" class="primary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
         @if (message()) {
           <p class="form-error" role="alert">{{ message() }}</p>
@@ -107,6 +112,19 @@ type Kind = 'same' | 'two' | 'varies';
     }
   `,
   styles: [`
+    .other-note {
+      margin: 16px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 0.875rem;
+      line-height: 1.4;
+      color: #374151;
+    }
+
+    .other-btn {
+      margin-top: 10px;
+    }
+
     .by-hand {
       margin: 20px 0 0;
       padding-top: 16px;
@@ -145,6 +163,12 @@ export class PayScheduleComponent implements OnInit {
   /** What the payslip did not say, to ask only for that */
   missing = signal('');
   notes = signal<string[]>([]);
+  /** What was read so far, only while this form is open */
+  private payslips = signal<Payslip[]>([]);
+  accept = '.xml,.pdf,text/xml,application/xml,application/pdf';
+
+  /** With one payslip of a quincena, the other payment of the month may differ */
+  canAddOther = computed(() => this.frequency() === 'biweekly' && this.payslips().length === 1);
 
   frequencies: { value: IncomeFrequency; label: string }[] = [
     { value: 'weekly', label: 'Cada semana' },
@@ -200,18 +224,31 @@ export class PayScheduleComponent implements OnInit {
     this.focusTitle();
   }
 
-  async readFiles(input: HTMLInputElement): Promise<void> {
+  async readFiles(input: HTMLInputElement, addToRead = false): Promise<void> {
     const files = Array.from(input.files ?? []);
     input.value = ''; // so the same file can be chosen again
     if (!files.length || this.reading()) return;
     this.reading.set(true);
     this.message.set('');
     try {
-      this.fill(await readPayslips(files));
+      const read = await readPayslips(files);
+      if (addToRead) this.checkOther(read);
+      const all = addToRead ? [...this.payslips(), ...read] : read;
+      const schedule = toPaySchedule(all);
+      this.payslips.set(all);
+      this.fill(schedule);
     } catch (error) {
-      this.message.set(error instanceof PayslipError ? error.message : 'No pudimos leer este archivo. Elige tú cada cuándo te pagan.');
+      this.message.set(error instanceof PayslipError ? error.message : 'No pudimos leer este archivo. Prueba con otro o escribe los datos a mano.');
     }
     this.reading.set(false);
+  }
+
+  /** What was already understood stays as it is if the other payslip does not help. */
+  private checkOther(read: Payslip[]): void {
+    const [first] = this.payslips();
+    if (read.some(p => p.extraordinary)) throw new PayslipError('Ese recibo es de un pago extraordinario, como aguinaldo. Elige el de la otra quincena.');
+    if (read.some(p => p.amount === null)) throw new PayslipError('No encontramos el monto en ese recibo. Prueba con su XML o toca "Corregir" para escribirlo.');
+    if (read.some(p => p.payDate && p.payDate === first.payDate)) throw new PayslipError('Ese recibo es del mismo pago. Elige el de la otra quincena.');
   }
 
   /** Nothing is saved until the user confirms. */
@@ -226,7 +263,9 @@ export class PayScheduleComponent implements OnInit {
     if (isComplete(read)) {
       this.confirming.set(true);
     } else if (read.frequency) {
-      this.missing.set(read.amount === null ? 'Tu recibo no dice claro cuánto llega a tu cuenta. Escríbelo aquí.' : 'Leímos el monto de tu recibo. Solo falta el día.');
+      this.missing.set(read.amount === null
+        ? `De tu recibo leímos que cobras ${this.unit()}, pero no encontramos el monto. Escribe lo que llegó a tu cuenta.`
+        : 'Leímos el monto de tu recibo. Solo falta el día.');
       this.frequencyChosen.set(true);
     } else {
       this.payslipAmount.set(true);
