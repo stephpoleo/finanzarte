@@ -1,11 +1,11 @@
-import { PayslipError, Payslip, PayslipResult, readPayslipPdf, readPayslipXml, TextPiece, toPaySchedule, toRows } from './payslip';
+import { PayslipError, Payslip, readPayslipPdf, readPayslipXml, TextPiece, toRows } from './payslip';
 
 const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_PAGES = 3;
 
 /** Reads the payslips on this device. The files are not sent or saved anywhere. */
-export async function readPayslips(files: File[]): Promise<PayslipResult> {
-  return toPaySchedule(await Promise.all(files.map(readPayslip)));
+export function readPayslips(files: File[]): Promise<Payslip[]> {
+  return Promise.all(files.map(readPayslip));
 }
 
 async function readPayslip(file: File): Promise<Payslip> {
