@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -19,6 +20,7 @@ import {
   addOutline,
   createOutline,
   trashOutline,
+  chevronForwardOutline,
   closeOutline,
   checkmarkOutline,
   airplaneOutline,
@@ -45,11 +47,12 @@ import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import { FINANCIAL_LEVELS, FinancialLevel, SHORT_TERM_GOAL_ICONS, SHORT_TERM_GOAL_COLORS } from '../../../../models';
 import { ShortTermGoal } from '../../../../models/short-term-goal.model';
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-ahorros-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './ahorros-tab.component.html',
   styleUrls: ['./ahorros-tab.component.scss']
 })
@@ -120,7 +123,8 @@ export class AhorrosTabComponent implements OnInit {
     public ratesService: FinancialRatesService,
     private allocationService: EmergencyAllocationService,
     public shortTermGoalSvc: ShortTermGoalService,
-    public debts: DebtService
+    public debts: DebtService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       leafOutline,
@@ -138,6 +142,7 @@ export class AhorrosTabComponent implements OnInit {
       addOutline,
       createOutline,
       trashOutline,
+      chevronForwardOutline,
       closeOutline,
       checkmarkOutline,
       airplaneOutline,
@@ -408,8 +413,11 @@ export class AhorrosTabComponent implements OnInit {
     };
   }
 
-  async deleteShortTermGoal(id: string): Promise<void> {
-    await this.shortTermGoalSvc.deleteGoal(id);
+  async deleteShortTermGoal(goal: ShortTermGoal): Promise<void> {
+    await this.confirmDelete.ask({
+      name: goal.name,
+      action: () => this.shortTermGoalSvc.deleteGoal(goal.id)
+    });
   }
 
   getShortTermProgress(goal: ShortTermGoal): number {

@@ -167,7 +167,7 @@
 
 .card-subtitle {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin: 2px 0 0;
 }
 
@@ -184,24 +184,24 @@
 
   .section-hint {
     font-size: 0.75rem;
-    color: #6b7280;
+    color: #4b5563;
     margin: 0 0 16px 0;
   }
 
   .empty-hint {
     font-size: 0.875rem;
-    color: #9ca3af;
+    color: #4b5563;
     text-align: center;
     padding: 24px 0;
     margin: 0;
   }
 
   .add-btn {
-    background: #06b6d4;
+    background: #0e7490;
     border: none;
     border-radius: 50%;
-    width: 32px;
-    height: 32px;
+    width: 44px;
+    height: 44px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -228,7 +228,7 @@
     label {
       display: block;
       font-size: 0.75rem;
-      color: #6b7280;
+      color: #4b5563;
       margin-bottom: 4px;
     }
 
@@ -260,8 +260,8 @@
     gap: 8px;
 
     .icon-option {
-      width: 36px;
-      height: 36px;
+      width: 44px;
+      height: 44px;
       border: 1px solid #e5e7eb;
       border-radius: 8px;
       background: white;
@@ -272,7 +272,7 @@
 
       ion-icon {
         font-size: 18px;
-        color: #6b7280;
+        color: #4b5563;
       }
 
       &.selected {
@@ -280,7 +280,7 @@
         background: #ecfeff;
 
         ion-icon {
-          color: #06b6d4;
+          color: #0e7490;
         }
       }
     }
@@ -288,11 +288,12 @@
 
   .color-picker {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
 
     .color-option {
-      width: 28px;
-      height: 28px;
+      width: 44px;
+      height: 44px;
       border: 2px solid transparent;
       border-radius: 50%;
       cursor: pointer;
@@ -312,7 +313,7 @@
   .btn-primary {
     flex: 1;
     padding: 10px;
-    background: #06b6d4;
+    background: #0e7490;
     color: white;
     border: none;
     border-radius: 8px;
@@ -324,7 +325,7 @@
     flex: 1;
     padding: 10px;
     background: #f3f4f6;
-    color: #6b7280;
+    color: #4b5563;
     border: none;
     border-radius: 8px;
     font-weight: 600;
@@ -393,34 +394,7 @@
   .goal-deadline {
     display: block;
     font-size: 0.75rem;
-    color: #6b7280;
-  }
-}
-
-.goal-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-
-  .action-btn {
-    width: 28px;
-    height: 28px;
-    border: none;
-    border-radius: 6px;
-    background: #e5e7eb;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-
-    ion-icon {
-      font-size: 14px;
-      color: #6b7280;
-    }
-
-    &.delete ion-icon {
-      color: #ef4444;
-    }
+    color: #4b5563;
   }
 }
 
@@ -456,7 +430,7 @@
 
     .amount-label {
       font-size: 0.75rem;
-      color: #9ca3af;
+      color: #4b5563;
     }
 
     .amount-value {
@@ -471,12 +445,12 @@
       border-top: 1px dashed #e5e7eb;
 
       .amount-label {
-        color: #06b6d4;
+        color: #0e7490;
         font-weight: 500;
       }
 
       .amount-value {
-        color: #06b6d4;
+        color: #0e7490;
         font-weight: 700;
       }
     }
@@ -518,7 +492,7 @@
     label {
       display: block;
       font-size: 0.65rem;
-      color: #6b7280;
+      color: #4b5563;
       margin-bottom: 2px;
     }
 
@@ -534,8 +508,8 @@
     gap: 8px;
 
     button {
-      width: 32px;
-      height: 32px;
+      width: 44px;
+      height: 44px;
       border: none;
       border-radius: 6px;
       cursor: pointer;
@@ -550,7 +524,7 @@
     }
 
     .btn-save {
-      background: #06b6d4;
+      background: #0e7490;
 
       ion-icon {
         color: white;
@@ -561,7 +535,7 @@
       background: #e5e7eb;
 
       ion-icon {
-        color: #6b7280;
+        color: #4b5563;
       }
     }
   }
@@ -578,7 +552,7 @@
     display: flex;
     justify-content: space-between;
     font-size: 0.8rem;
-    color: #6b7280;
+    color: #4b5563;
     padding: 4px 0;
 
     &.highlight {
@@ -625,6 +599,7 @@
 }
 
 .tips-header {
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -704,7 +679,7 @@
     }
 
     .rule-result {
-      background: #f59e0b;
+      background: #b45309;
       border-radius: 8px;
       padding: 12px;
       display: flex;
@@ -742,20 +717,20 @@
       border: 1px solid #e5e7eb;
       border-radius: 50%;
       cursor: pointer;
-      color: #6b7280;
+      color: #4b5563;
       font-size: 1rem;
       font-weight: 700;
       display: flex;
       align-items: center;
       justify-content: center;
-      width: 28px;
-      height: 28px;
+      width: 44px;
+      height: 44px;
       line-height: 1;
 
       &:hover {
         background: #fef3c7;
         border-color: #f59e0b;
-        color: #f59e0b;
+        color: #b45309;
       }
     }
   }
@@ -812,14 +787,14 @@
 
       .sim-label {
         font-size: 0.9rem;
-        color: #6b7280;
+        color: #4b5563;
         display: flex;
         align-items: center;
         gap: 4px;
 
         ion-icon {
           font-size: 0.75rem;
-          color: #9ca3af;
+          color: #4b5563;
         }
       }
 
@@ -830,6 +805,7 @@
       }
 
       &.clickable {
+        min-height: 44px;
         cursor: pointer;
         margin: 0 -12px;
         padding: 12px;
@@ -840,7 +816,7 @@
           background: rgba(99, 102, 241, 0.08);
 
           .sim-label {
-            color: #6366f1;
+            color: #4338ca;
           }
         }
       }
@@ -878,7 +854,7 @@
           }
 
           span {
-            color: #6b7280;
+            color: #4b5563;
             font-weight: 500;
           }
         }
@@ -952,15 +928,15 @@
 
   &.text-blue { color: #2563eb; }
   &.text-purple { color: #7c3aed; }
-  &.text-green { color: #059669; }
-  &.text-amber { color: #d97706; }
+  &.text-green { color: #047857; }
+  &.text-amber { color: #b45309; }
   &.text-emerald { color: #047857; }
 }
 
 .level-desc {
   display: block;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .level-meaning {
@@ -971,7 +947,7 @@
 }
 
 .level-check {
-  color: #10b981;
+  color: #047857;
   font-size: 24px;
   flex-shrink: 0;
 }
@@ -980,7 +956,7 @@
   display: flex;
   justify-content: space-between;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin-bottom: 8px;
 }
 
@@ -994,7 +970,7 @@
   align-items: center;
   gap: 4px;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin-top: 8px;
   background: white;
   padding: 8px;
@@ -1008,7 +984,7 @@
 .level-done {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #059669;
+  color: #047857;
   background: #d1fae5;
   padding: 8px;
   border-radius: 6px;
@@ -1071,7 +1047,7 @@
 .time-label {
   display: block;
   font-size: 0.7rem;
-  color: #6b7280;
+  color: #4b5563;
   text-transform: uppercase;
   letter-spacing: 0.03em;
   margin-bottom: 4px;
@@ -1087,7 +1063,7 @@
 .time-hint {
   display: block;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin-top: 8px;
 }
 
@@ -1123,3 +1099,10 @@
   }
 }
 
+.goals-link {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  background: white;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+}
