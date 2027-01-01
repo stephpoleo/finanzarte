@@ -15,10 +15,18 @@ const lab = await montar({ raiz: RAIZ, sqlExtra: path.join(AQUI, 'finanzarte.sql
 const { pool, api, paso, anotar, clave: CLAVE } = lab;
 const navegador = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
 const erroresJs = [];
+const todos = []; // lo que la app intenta enviar a PostHog; nunca sale de aquí
+let sinPostHog = false, fallidos = 0;
 
+// Sin service worker: sus peticiones se saltan los filtros de red de abajo.
 async function persona(nombre, correo) {
-  const ctx = await navegador.newContext({ viewport: { width: 412, height: 1300 }, locale: 'es-MX' });
+  const ctx = await navegador.newContext({ viewport: { width: 412, height: 1300 }, locale: 'es-MX', serviceWorkers: 'block' });
   await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
+  await ctx.route('https://us.i.posthog.com/**', (r) => {
+    if (sinPostHog) { fallidos++; return r.abort(); }
+    if (r.request().method() === 'POST') todos.push({ quien: nombre, url: r.request().url(), cuerpo: r.request().postData() });
+    return r.fulfill({ status: 200, headers: { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*' }, body: '{}' });
+  });
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
@@ -202,6 +210,43 @@ try {
     await beto.p.locator('ion-alert button').last().click();
     return hasta(async () => (await nombres(beto)) === 'Luz' && (await nombres(ana)) === 'Regalo sorpresa,Renta');
   });
+  const cuenta = (quien) => {
+    const n = {};
+    for (const m of todos) if (m.quien === quien.nombre) { const e = JSON.parse(m.cuerpo).event; n[e] = (n[e] || 0) + 1; }
+    return Object.keys(n).sort().map((e) => `${e}:${n[e]}`).join(' ');
+  };
+  // Ana comparte Renta al crearla y otra vez al editarla.
+  const esperado = [
+    [ana, 'gasto_compartido:2 hogar_creado:1 invitacion_enviada:1 primer_gasto:1 registro:1'],
+    [beto, 'gasto_compartido:1 invitacion_aceptada:1 primer_gasto:1 registro:1'],
+    [extra, 'registro:1'],
+  ];
+  anotar('Medición: cada acción se cuenta una vez, sin regresos en la primera semana', esperado.every(([q, e]) => cuenta(q) === e),
+    esperado.map(([q]) => `${q.nombre}: ${cuenta(q)}`).join(' | '));
+  await paso('Medición: volver a los 15 días cuenta un solo regreso, aunque el primer intento sea sin conexión', async () => {
+    await extra.p.goto('about:blank');
+    await extra.p.clock.setFixedTime(Date.now() + 15 * 864e5);
+    sinPostHog = true;
+    await extra.abrir('/dashboard');
+    if (!(await hasta(async () => fallidos > 0))) return false;
+    sinPostHog = false;
+    const antes = todos.length;
+    await extra.abrir('/dashboard');
+    await hasta(async () => todos.length > antes);
+    await extra.abrir('/expenses');
+    await extra.p.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+    await extra.p.waitForTimeout(500);
+    const e = todos.slice(antes).map((m) => JSON.parse(m.cuerpo));
+    return e.length === 1 && e[0].event === 'regreso_semanal' && e[0].properties.semana === 2;
+  });
+  anotar('Medición: solo viajan los campos permitidos', todos.length && todos.every(({ cuerpo, url }) => {
+    const c = JSON.parse(cuerpo), { semana, ...resto } = c.properties;
+    return url === 'https://us.i.posthog.com/i/v0/e/'
+      && Object.keys(c).sort().join() === 'api_key,distinct_id,event,properties'
+      && [ana.id, beto.id, extra.id].includes(c.distinct_id)
+      && JSON.stringify(resto) === '{"$process_person_profile":false,"$geoip_disable":true}'
+      && (c.event === 'regreso_semanal' ? Number.isInteger(semana) : semana === undefined);
+  }), todos.map((m) => m.cuerpo).join(' '));
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
   await navegador.close();

@@ -9,5 +9,7 @@ export const environment = {
     // Get these from .env file or Supabase dashboard -> Settings -> API
     url: 'YOUR_SUPABASE_PROJECT_URL',      // e.g., https://xxxxx.supabase.co
     anonKey: 'YOUR_SUPABASE_ANON_KEY'      // The "anon" public key
-  }
+  },
+  // PostHog project key. Leave empty outside production: nothing is measured.
+  posthogKey: '',
 };

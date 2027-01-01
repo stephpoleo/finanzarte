@@ -3,6 +3,8 @@ const path = require('path');
 
 const supabaseUrl = process.env.SUPABASE_URL || '/sb-api';
 const supabaseAnonKey = process.env.SUPABASE_ANON_KEY || '';
+// Sin esta variable la app no mide nada.
+const posthogKey = process.env.POSTHOG_KEY || '';
 
 const envContent = `export const environment = {
   production: true,
@@ -10,7 +12,8 @@ const envContent = `export const environment = {
   supabase: {
     url: '${supabaseUrl}',
     anonKey: '${supabaseAnonKey}',
-  }
+  },
+  posthogKey: '${posthogKey}',
 };
 `;
 
