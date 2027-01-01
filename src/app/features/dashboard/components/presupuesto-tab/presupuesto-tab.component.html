@@ -55,32 +55,52 @@
       }
     }
     @if (!isHouseholdMode && incomeSources.incomeSources().length === 0 && !showIncomeForm) {
-      <p class="income-empty">Agrega tus fuentes de ingreso</p>
+      <p class="income-empty">Con tu recibo de nómina o a mano. Para otros ingresos, como una renta, toca el botón +.</p>
+      <button type="button" class="btn-primary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
     }
 
     @if (showIncomeForm && !isHouseholdMode) {
       <div class="income-form">
+        <p class="income-form-title">Otro ingreso</p>
+        @if (!paycheck.salaries().length && !isSalaryName(newIncome.name)) {
+          <p class="income-empty">¿Es tu sueldo? Agrégalo con tu recibo de nómina o a mano.</p>
+          <button type="button" class="btn-secondary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
+        }
         <div class="form-field">
           <label>Nombre</label>
-          <input aria-label="Nombre" type="text" [(ngModel)]="newIncome.name" placeholder="Ej: Salario"/>
+          <input aria-label="Nombre" type="text" [(ngModel)]="newIncome.name" placeholder="Ej.: Renta, trabajo extra"/>
         </div>
-        <div class="form-field">
-          <label>Monto</label>
-          <input aria-label="Monto" appAmountInput [(ngModel)]="newIncome.amount" placeholder="0.00"/>
-        </div>
-        <div class="form-field">
-          <label>Frecuencia</label>
-          <select aria-label="Frecuencia" [(ngModel)]="newIncome.frequency">
-            <option value="monthly">Mensual</option>
-            <option value="biweekly">Quincenal</option>
-            <option value="weekly">Semanal</option>
-            <option value="annual">Anual</option>
-          </select>
-        </div>
-        <div class="form-btns">
-          <button class="btn-primary-light" (click)="addIncome()">Agregar</button>
-          <button class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
-        </div>
+        @if (isSalaryName(newIncome.name)) {
+          <p class="income-empty" role="status">
+            @if (paycheck.salaries().length) {
+              Ya tienes tu sueldo: {{ paycheck.salaries()[0].name }}. Para cambiarlo, toca su lápiz. Si este es de otro trabajo, sigue.
+            } @else {
+              Tu sueldo se agrega en su propia pantalla, con tu recibo de nómina o a mano.
+            }
+          </p>
+          <div class="form-btns">
+            <button type="button" class="btn-primary-light" (click)="addSalary(newIncome.name.trim())">Seguir</button>
+            <button type="button" class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
+          </div>
+        } @else {
+          <div class="form-field">
+            <label>Monto</label>
+            <input aria-label="Monto" appAmountInput [(ngModel)]="newIncome.amount" placeholder="0.00"/>
+          </div>
+          <div class="form-field">
+            <label>Frecuencia</label>
+            <select aria-label="Frecuencia" [(ngModel)]="newIncome.frequency">
+              <option value="monthly">Mensual</option>
+              <option value="biweekly">Quincenal</option>
+              <option value="weekly">Semanal</option>
+              <option value="annual">Anual</option>
+            </select>
+          </div>
+          <div class="form-btns">
+            <button class="btn-primary-light" (click)="addIncome()">Agregar</button>
+            <button class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
+          </div>
+        }
       </div>
     }
 
@@ -91,37 +111,47 @@
             <div class="income-edit-form">
               <div class="form-row">
                 <input type="text" aria-label="Nombre" [(ngModel)]="editIncome.name"/>
-                <input appAmountInput aria-label="Monto" [(ngModel)]="editIncome.amount"/>
+                @if (!isSalaryName(editIncome.name)) {
+                  <input appAmountInput aria-label="Monto" [(ngModel)]="editIncome.amount"/>
+                }
               </div>
-              <div class="form-row">
-                <select aria-label="Frecuencia" [(ngModel)]="editIncome.frequency">
-                  <option value="monthly">Mensual</option>
-                  <option value="biweekly">Quincenal</option>
-                  <option value="weekly">Semanal</option>
-                  <option value="annual">Anual</option>
-                </select>
-              </div>
-              @if (editIncome.frequency === 'biweekly' && editIncome.month_end_amount != null) {
-                <label class="form-row month-end">
-                  <span>Pago de fin de mes</span>
-                  <input appAmountInput [(ngModel)]="editIncome.month_end_amount"/>
-                </label>
+              @if (isSalaryName(editIncome.name)) {
+                <p class="income-empty" role="status">Un sueldo se cambia en su propia pantalla, con tu recibo de nómina o a mano.</p>
+                <div class="form-btns">
+                  <button type="button" class="btn-primary-light" (click)="continueAsSalary()">Seguir</button>
+                  <button type="button" class="btn-secondary-light" (click)="cancelIncomeEdit()">Cancelar</button>
+                </div>
+              } @else {
+                <div class="form-row">
+                  <select aria-label="Frecuencia" [(ngModel)]="editIncome.frequency">
+                    <option value="monthly">Mensual</option>
+                    <option value="biweekly">Quincenal</option>
+                    <option value="weekly">Semanal</option>
+                    <option value="annual">Anual</option>
+                  </select>
+                </div>
+                @if (editIncome.frequency === 'biweekly' && editIncome.month_end_amount != null) {
+                  <label class="form-row month-end">
+                    <span>Pago de fin de mes</span>
+                    <input appAmountInput [(ngModel)]="editIncome.month_end_amount"/>
+                  </label>
+                }
+                <div class="form-btns-inline">
+                  <button class="btn-save" aria-label="Guardar" (click)="saveIncomeEdit()">
+                    <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
+                  </button>
+                  <button class="btn-cancel" aria-label="Cancelar" (click)="cancelIncomeEdit()">
+                    <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
+                  </button>
+                </div>
               }
-              <div class="form-btns-inline">
-                <button class="btn-save" aria-label="Guardar" (click)="saveIncomeEdit()">
-                  <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
-                </button>
-                <button class="btn-cancel" aria-label="Cancelar" (click)="cancelIncomeEdit()">
-                  <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
-                </button>
-              </div>
             </div>
           } @else {
             <div class="income-item">
               <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
               <div class="income-item-info">
                 <span class="income-item-name">{{ income.name }}</span>
-                <span class="income-item-badge">{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
+                <span class="income-item-badge">{{ income.is_variable ? 'Al menos ' : '' }}{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
               </div>
               <div class="row-actions">
                 <button type="button" class="row-action" (click)="startEditIncome(income)" [attr.aria-label]="'Editar ' + income.name">

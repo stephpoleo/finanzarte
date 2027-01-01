@@ -83,6 +83,22 @@
   margin: 0;
 }
 
+.btn-primary-light.add-salary,
+.btn-secondary-light.add-salary {
+  width: 100%;
+  margin-top: 12px;
+}
+
+.income-form-title {
+  margin: 0 0 12px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
+.income-form .add-salary {
+  margin: 8px 0 16px;
+}
+
 /* Income Form */
 .income-form {
   background: #f9fafb;

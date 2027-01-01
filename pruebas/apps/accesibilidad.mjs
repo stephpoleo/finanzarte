@@ -158,6 +158,7 @@ try {
     const hogar = (await q(`insert into households (name, created_by) values ('Casa de prueba', $1) returning id`, [ana])).rows[0].id;
     await q(`insert into household_members (household_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')`, [hogar, ana, beto]);
     await q(`insert into income_sources (user_id, name, amount, frequency) values ($1, 'Sueldo', 30000, 'monthly'), ($2, 'Sueldo', 20000, 'monthly')`, [ana, beto]);
+    await q(`insert into income_sources (user_id, name, amount, frequency) values ($1, 'Trabajo extra', 10, 'monthly')`, [ana]);
     const g = (await q(`insert into expenses (user_id, name, amount, type, category) values
       ($1, 'Renta del departamento', 10000, 'fixed', 'rent'), ($1, 'Gimnasio', 500, 'fixed', 'health'), ($1, 'Salidas', 1200, 'variable', 'entertainment'), ($2, 'Luz', 1000, 'fixed', 'utilities')
       returning id, name, user_id`, [ana, beto])).rows;
@@ -213,8 +214,12 @@ try {
   await nueva.getByRole('button', { name: 'Cada semana' }).click();
   await revisar(nueva, 'Cobro semanal');
   await abrir(nueva, '/dashboard');
-  await nueva.getByLabel('Editar Sueldo').click();
   await revisar(nueva, 'Inicio con dos montos');
+  await nueva.getByLabel('Editar Sueldo').click();
+  await nueva.locator('app-pay-schedule-page .current').waitFor();
+  await revisar(nueva, 'Cambiar el sueldo');
+  await nueva.locator('app-pay-schedule-page').getByRole('button', { name: 'Cada quincena' }).click();
+  await revisar(nueva, 'Cambiar el sueldo a mano');
   await nueva.close();
 
   for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
@@ -228,8 +233,10 @@ try {
   await p.locator('ion-alert button', { hasText: 'Cancelar' }).click();
   await p.locator('ion-alert').waitFor({ state: 'detached' });
   await revisar(p, 'Presupuesto');
-  for (const nombre of ['Agregar ingreso', 'Agregar gasto', 'Editar Sueldo', 'Editar Gimnasio']) await p.getByLabel(nombre, { exact: true }).click();
+  for (const nombre of ['Agregar ingreso', 'Agregar gasto', 'Editar Trabajo extra', 'Editar Gimnasio']) await p.getByLabel(nombre, { exact: true }).click();
   await revisar(p, 'Presupuesto con formularios');
+  for (const campo of await p.locator('.income-card').getByLabel('Nombre').all()) await campo.fill('Salario de otro trabajo');
+  await revisar(p, 'Otro ingreso con nombre de sueldo');
   await abrir(p, '/dashboard');
   await p.locator('.toggle-btn', { hasText: 'Hogar' }).click();
   await p.locator('.hh-partner-toggle').click();

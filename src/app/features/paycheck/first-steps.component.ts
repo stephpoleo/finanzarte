@@ -12,7 +12,7 @@ import { QuickExpenseComponent } from './quick-expense.component';
   template: `
     <section class="page-card">
       @if (!hasIncome()) {
-        <app-pay-schedule (saved)="askExpenses()" (cancelled)="skipped.emit()" />
+        <app-pay-schedule [guided]="true" (saved)="askExpenses()" (cancelled)="skipped.emit()" />
       } @else {
         <p class="step">Pregunta 3 de 3</p>
         <h2 #title tabindex="-1">¿Qué pagas cada mes?</h2>

@@ -79,7 +79,7 @@ function payday(year: number, month: number, day: number): Date {
   return date;
 }
 
-/** The source that sets the rhythm: the one that brings in the most. */
+/** The source that brings in the most. */
 export function mainIncome(sources: IncomeSource[]): IncomeSource | null {
   return sources.reduce<IncomeSource | null>(
     (main, s) => !main || toMonthlyAmount(s) > toMonthlyAmount(main) ? s : main, null);
@@ -158,4 +158,17 @@ export function cycleLabels(cycle: PayCycle): { title: string; until: string } {
   }
   const date = cycle.nextPayday.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
   return { title, until: `Hasta tu próximo pago, el ${date}` };
+}
+
+const SALARY_NAME = /sueldo|salario|nomina/;
+const OTHER_INCOME_NAME = /\brentas?\b|alquiler|extra/;
+
+export const isSalaryName = (name: string) => SALARY_NAME.test(plain(name));
+
+/** Incomes that a payslip can fill. By name or, without one, the income that brings in the most. */
+export function salariesOf(sources: IncomeSource[]): IncomeSource[] {
+  const named = sources.filter(s => isSalaryName(s.name));
+  if (named.length) return named;
+  const main = mainIncome(sources.filter(s => !OTHER_INCOME_NAME.test(plain(s.name))));
+  return main ? [main] : [];
 }

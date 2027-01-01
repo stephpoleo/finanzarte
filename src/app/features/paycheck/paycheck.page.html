@@ -57,6 +57,10 @@
             <button type="button" class="row-action" aria-label="Cambiar lo que cobras" [attr.aria-expanded]="editing() === 'payment'" (click)="editPayment()">{{ editing() ? 'Cerrar' : 'Cambiar' }}</button>
           </div>
 
+          @if (!paycheck.correction() && paycheck.otherIncome() > 0) {
+            <p class="card-note">Incluye {{ paycheck.otherIncome() | currencyMxn }}, la parte de tus otros ingresos para estos días.</p>
+          }
+
           @if (editing() === 'payment') {
             <form class="payment-form" (ngSubmit)="savePayment()">
               <label class="field">

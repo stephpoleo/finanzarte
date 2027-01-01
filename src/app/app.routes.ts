@@ -28,6 +28,11 @@ export const routes: Routes = [
     loadComponent: () => import('./features/paycheck/paycheck.page').then(m => m.PaycheckPage)
   },
   {
+    path: 'como-te-pagan/:id',
+    canActivate: [authGuard],
+    loadComponent: () => import('./features/paycheck/pay-schedule.page').then(m => m.PaySchedulePage)
+  },
+  {
     path: 'salary',
     canActivate: [authGuard],
     loadComponent: () => import('./features/salary/salary.page').then(m => m.SalaryPage)

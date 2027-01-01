@@ -79,7 +79,7 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
 export class DashboardPage implements OnInit {
   @ViewChild(PresupuestoTabComponent) private presupuesto?: PresupuestoTabComponent;
   activeTab: TabType = 'presupuesto';
-  private totalOnLeave: number | null = null;
+  private totalsOnLeave: string | null = null;
 
   constructor(
     private auth: AuthService,
@@ -140,16 +140,21 @@ export class DashboardPage implements OnInit {
     this.goToPaycheck();
   }
 
-  // Expenses can change on their own page; the saved totals must follow.
+  private savedTotals(): string | null {
+    const tab = this.presupuesto;
+    return tab ? `${tab.effectivePersonalExpenses} ${this.incomeSources.totalIncome()}` : null;
+  }
+
+  // Expenses and the salary can change on their own pages; the saved totals must follow.
   ionViewWillLeave(): void {
-    this.totalOnLeave = this.presupuesto?.effectivePersonalExpenses ?? null;
+    this.totalsOnLeave = this.savedTotals();
   }
 
   ionViewDidEnter(): void {
     // The household can be new, and the couple's goals change from either phone.
     void this.paycheck.loadHouseholdGoals();
     const tab = this.presupuesto;
-    if (tab && this.totalOnLeave !== null && tab.effectivePersonalExpenses !== this.totalOnLeave && !tab.isHouseholdMode) {
+    if (tab && this.totalsOnLeave !== null && this.savedTotals() !== this.totalsOnLeave && !tab.isHouseholdMode) {
       tab.syncEmergencySettings();
     }
   }
