@@ -9,7 +9,7 @@ import { montar, hasta, URL_APP } from '../scripts/laboratorio.mjs';
 
 const MINIMO = 44; // px por lado: lo que un dedo alcanza sin fallar
 const SEPARACION = 8; // px entre editar y borrar
-const AXE = createRequire(import.meta.url).resolve('axe-core/axe.min.js');
+const AXE = fs.readFileSync(createRequire(import.meta.url).resolve('axe-core/axe.min.js'), 'utf8'); // se evalúa: la app no admite scripts ajenos
 const AQUI = path.dirname(fileURLToPath(import.meta.url));
 const FOTOS = path.join(process.env.CAPTURAS || path.join(process.cwd(), 'capturas'), 'accesibilidad');
 fs.rmSync(FOTOS, { recursive: true, force: true });
@@ -65,7 +65,7 @@ async function revisar(p, pantalla) {
   if (juntos.length) anotar(`${pantalla}: editar y borrar separados`, false, juntos.join(', '));
   if (fuera.length) anotar(`${pantalla}: nada se sale de la pantalla`, false, fuera.join(', '));
   if (ancho > 360) anotar(`${pantalla}: cabe en 360 px de ancho`, false, `mide ${ancho} px`);
-  if (!(await p.evaluate(() => 'axe' in window))) await p.addScriptTag({ path: AXE });
+  if (!(await p.evaluate(() => 'axe' in window))) await p.evaluate(AXE);
   const fallas = await p.evaluate(async () => {
     const r = await window.axe.run({ exclude: ['.ion-page-hidden'] }, { runOnly: ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'] });
     return r.violations.map((v) => `${v.id} (${v.nodes.length}): ${v.nodes.slice(0, 40).map((n) => {
