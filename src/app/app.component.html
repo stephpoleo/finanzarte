@@ -1,3 +1,14 @@
 <ion-app>
   <ion-router-outlet></ion-router-outlet>
+  <div class="update-notice" role="status">
+    @if (update.asking()) {
+      <div class="update-card">
+        <p><strong>Hay una versión nueva</strong> Si estás escribiendo algo, guárdalo antes de actualizar.</p>
+        <div class="update-actions">
+          <button type="button" class="later" (click)="update.later()">Después</button>
+          <button type="button" class="now" (click)="update.reload()">Actualizar</button>
+        </div>
+      </div>
+    }
+  </div>
 </ion-app>
