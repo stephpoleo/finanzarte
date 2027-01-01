@@ -1,0 +1,130 @@
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 12px 0;
+  border-top: 1px solid #f3f4f6;
+}
+
+.item-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 10px;
+}
+
+.item-info {
+  /* Room to read: what does not fit beside it goes below */
+  flex: 1 1 7rem;
+}
+
+.item-name,
+.item-detail {
+  display: block;
+  overflow-wrap: break-word;
+}
+
+.item-name,
+.item-amount {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.item-detail {
+  font-size: 0.75rem;
+  color: #4b5563;
+}
+
+.item-edit {
+  padding: 0 0 4px;
+}
+
+.free-amount {
+  font-size: min(2.75rem, 12vw);
+}
+
+.until {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.income-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.payment-form {
+  padding-bottom: 8px;
+}
+
+.why ion-icon {
+  transition: transform 0.2s;
+}
+
+.why.open ion-icon {
+  transform: rotate(180deg);
+}
+
+.why-title {
+  margin: 20px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.settle-text {
+  margin: 12px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.settle-text::first-letter,
+.card-note::first-letter {
+  text-transform: uppercase;
+}
+
+.settle-text + .card-amount {
+  margin-top: 0;
+}
+
+.settle-even {
+  margin: 12px 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.indigo-btn {
+  background: var(--accent-strong);
+}
+
+.result.short {
+  --accent: #dc2626;
+  --accent-strong: #b91c1c;
+  --accent-soft: #fee2e2;
+}
+
+.invite {
+  width: 100%;
+  margin: 0;
+  border: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}

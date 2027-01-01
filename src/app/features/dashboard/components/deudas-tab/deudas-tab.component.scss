@@ -66,7 +66,7 @@
 }
 
 .hero-amount {
-  font-size: 2.25rem;
+  font-size: min(2.25rem, 10vw);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -429,6 +429,13 @@
   gap: 12px;
   font-size: 0.8rem;
 
+  /* The label wraps, the amount stays whole */
+  > :last-child:not(.detail-label) {
+    flex-shrink: 0;
+    max-width: 60%;
+    text-align: right;
+  }
+
   &.notes {
     flex-direction: column;
     gap: 2px;
@@ -437,7 +444,7 @@
 
 .detail-label {
   color: #4b5563;
-  flex-shrink: 0;
+  min-width: 0;
 }
 
 .debt-actions {
@@ -537,6 +544,7 @@
 
 .form-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
 }
@@ -828,7 +836,7 @@
 
 .comparison-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
   gap: 8px;
 }
 

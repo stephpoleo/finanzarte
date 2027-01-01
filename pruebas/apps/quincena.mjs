@@ -1,0 +1,248 @@
+// Recorre "Puedes gastar": por semana, quincena o mes, a solas y en pareja. Uso: node quincena.mjs CARPETA_DE_LA_APP
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { montar, hasta, URL_APP } from '../scripts/laboratorio.mjs';
+
+const AQUI = path.dirname(fileURLToPath(import.meta.url));
+const FOTOS = path.join(process.env.CAPTURAS || path.join(process.cwd(), 'capturas'), 'quincena');
+fs.rmSync(FOTOS, { recursive: true, force: true });
+fs.mkdirSync(FOTOS, { recursive: true });
+
+const lab = await montar({ raiz: path.resolve(process.argv[2] || '.'), sqlExtra: path.join(AQUI, 'finanzarte.sql') });
+const { pool, api, paso, anotar, clave } = lab;
+const navegador = await chromium.launch({ executablePath: process.env.CHROME || undefined, args: ['--no-sandbox'] });
+const erroresJs = [];
+
+async function persona(nombre, correo) {
+  const ctx = await navegador.newContext({ viewport: { width: 390, height: 1500 }, locale: 'es-MX', timezoneId: 'America/Mexico_City', serviceWorkers: 'block' });
+  await ctx.route((u) => u.hostname !== '127.0.0.1', (r) => r.abort());
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(8000);
+  p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
+  const pagina = p.locator('app-paycheck');
+  const yo = {
+    p, pagina,
+    // Fecha de México, a mediodía
+    dia: (fecha) => p.clock.setFixedTime(new Date(fecha + 'T18:00:00Z')),
+    abrir: async (ruta) => { await p.goto(URL_APP + ruta); await p.waitForLoadState('networkidle'); await p.waitForTimeout(300); },
+    ve: (t, ms) => hasta(async () => (await pagina.innerText()).includes(t), ms),
+    tarjeta: (titulo) => pagina.locator('section', { has: p.locator('h2', { hasText: titulo }) }),
+    libre: (monto) => hasta(async () => (await pagina.locator('.free-amount').innerText()) === monto),
+    boton: (nombreBoton) => pagina.getByRole('button', { name: nombreBoton }),
+    foto: (n) => p.screenshot({ path: path.join(FOTOS, n + '.png') }),
+    async registrar() {
+      await yo.abrir('/auth/register');
+      for (const [c, v] of [['fullName', nombre], ['email', correo], ['password', clave], ['confirmPassword', clave]])
+        await p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+      await p.locator('ion-button.submit-button').click();
+      const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
+      yo.token = s?.access_token; yo.id = s?.user?.id;
+      await yo.abrir('/dashboard');
+      return hasta(async () => new URL(p.url()).pathname === '/quincena');
+    },
+  };
+  return yo;
+}
+const filas = async (sql, v) => (await pool.query(sql, v)).rows;
+
+try {
+  const sol = await persona('Sol Prueba', 'sol@prueba.test');
+  const ana = await persona('Ana Prueba', 'ana@prueba.test');
+  const beto = await persona('Beto Prueba', 'beto@prueba.test');
+  for (const q of [sol, ana, beto]) await q.dia('2027-01-05');
+
+  // ---------- A solas ----------
+  await paso('Al entrar por primera vez, el inicio lleva a las tres preguntas', async () =>
+    (await Promise.all([sol, ana, beto].map((q) => q.registrar()))).every(Boolean) && sol.ve('¿Cada cuándo te pagan?'));
+  const ingreso = async (q) => (await filas('select frequency, amount, month_end_amount, is_variable, pay_weekday from income_sources where user_id = $1', [q.id])).map((i) => Object.values(i).join(' ')).join();
+  await paso('Con las respuestas ya se ve cuánto puede gastar, sin pareja', async () => {
+    await sol.boton('Cada quincena').click();
+    await sol.boton('Dos montos distintos').click();
+    await sol.pagina.locator('input[name=amount]').fill('12,000');
+    await sol.pagina.locator('input[name=monthEnd]').fill('10000');
+    await sol.boton('Seguir').click();
+    for (const [nombre, monto] of [['Gimnasio', '500'], ['Renta', '8000']]) {
+      await sol.pagina.locator('input[name=name]').fill(nombre);
+      await sol.pagina.locator('input[name=amount]').fill(monto);
+      await sol.boton('Agregar gasto').click();
+      await sol.pagina.locator('li', { hasText: nombre }).waitFor();
+    }
+    await sol.boton('Ver cuánto puedo gastar').click();
+    const gastos = (await filas('select name, amount, category, pay_period from expenses where user_id = $1 order by name', [sol.id])).map((g) => Object.values(g).join(' ')).join();
+    // Del 1 al 15 se vive del pago de fin de mes: 10,000 menos la mitad de 8,500
+    return (await sol.libre('$5,750.00')) && (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && gastos === 'Gimnasio 500 other both,Renta 8000 rent both'
+      && (await sol.ve('Es opcional')) && !(await sol.pagina.innerText()).includes('Entre ustedes');
+  });
+  await paso('Al volver, el número ya está ahí, también en el inicio', async () => {
+    await sol.abrir('/quincena');
+    if (!(await sol.libre('$5,750.00')) || !(await sol.ve('Tu quincena')) || !(await sol.ve('el viernes 15 de enero'))) return false;
+    await sol.foto('2-quincena');
+    await sol.abrir('/dashboard');
+    const entrada = sol.p.locator('.paycheck-entry');
+    const texto = await entrada.innerText();
+    await sol.foto('5-inicio');
+    await entrada.click();
+    return texto.includes('Puedes gastar') && texto.includes('$5,750.00') && sol.libre('$5,750.00');
+  });
+  await paso('Lo que sobra al mes se llama igual en todo el inicio y en Emergencia', async () => {
+    await sol.abrir('/dashboard');
+    const banner = await sol.p.locator('.savings-banner').innerText();
+    const grafica = await sol.p.locator('.legend-row', { hasText: 'Te queda al mes' }).innerText();
+    const reparto = await sol.p.locator('.alloc-total').innerText();
+    const inicio = await sol.p.locator('app-presupuesto-tab').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    const emergencia = await sol.p.locator('app-emergencia-tab').innerText();
+    await sol.abrir('/quincena');
+    return [banner, grafica, reparto].every((t) => t.includes('Te queda al mes') && t.includes('$13,500.00'))
+      && emergencia.includes('de lo que te queda') && !/disponible/i.test(inicio + emergencia);
+  });
+  const verPorQue = async (q) => { await q.boton('Ver por qué').click(); await q.ve('Apartamos'); };
+  await paso('Mover un gasto a la otra quincena cambia solo ese', async () => {
+    await verPorQue(sol);
+    await sol.boton('Cambiar cómo se paga Renta').click();
+    await sol.boton('Del 16 al fin').click();
+    if (!(await sol.libre('$9,750.00'))) return false;
+    return (await filas('select name, pay_period from expenses where user_id = $1 order by name', [sol.id])).map((x) => Object.values(x).join(' ')).join() === 'Gimnasio both,Renta second';
+  });
+  await paso('Corregir un pago vale solo esa vez y se puede quitar', async () => {
+    const corregir = async (monto) => {
+      await sol.boton('Cambiar lo que cobras').click();
+      await sol.pagina.locator('input[name=income]').fill(monto);
+      await sol.boton('Usar solo esta vez').click();
+    };
+    await corregir('200');
+    if (!(await sol.libre('$50.00')) || !(await sol.ve('Te faltan'))) return false;
+    await corregir('11000');
+    await sol.libre('$10,750.00');
+    await sol.abrir('/quincena');
+    if (!(await sol.libre('$10,750.00')) || !(await sol.ve('Esta vez cobraste'))) return false;
+    await sol.dia('2027-01-15');
+    await sol.abrir('/quincena');
+    if (!(await sol.libre('$3,750.00'))) return false; // 12,000 menos la renta y medio gimnasio
+    await sol.dia('2027-01-05');
+    await sol.abrir('/quincena');
+    await sol.boton('Cambiar lo que cobras').click();
+    await sol.boton('Volver a $10,000.00').click();
+    return (await sol.libre('$9,750.00')) && (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && !(await filas('select 1 from pay_corrections')).length;
+  });
+  const cobrar = async (frecuencia, tipo, monto, dia) => {
+    await sol.boton('Cambiar lo que cobras').click();
+    await sol.boton('Cambiar cómo cobro siempre').click();
+    await sol.boton(frecuencia).click();
+    await sol.boton(tipo).click();
+    await sol.pagina.locator('input[name=amount]').fill(monto);
+    if (dia) await sol.boton(dia).click();
+    await sol.boton('Guardar').click();
+  };
+  const hastaCuando = async (dia, texto) => { await sol.dia(dia); await sol.abrir('/quincena'); return sol.ve(texto); };
+  await paso('El día de pago empieza la quincena que sigue, también si se adelanta al viernes', async () =>
+    (await hastaCuando('2027-01-14', 'el viernes 15 de enero')) && (await hastaCuando('2027-01-15', 'el viernes 29 de enero'))
+    && (await hastaCuando('2027-01-28', 'el viernes 29 de enero')) && (await hastaCuando('2027-01-29', 'el lunes 15 de febrero'))
+    && hastaCuando('2027-12-31', 'el viernes 14 de enero'));
+  await paso('Por semana y con pagos que cambian, calcula con el mínimo', async () => {
+    await hastaCuando('2027-01-05', 'Tu quincena');
+    await cobrar('Cada semana', 'Cambia cada vez', '3000', 'Jueves');
+    // 8,500 al mes entre 4.33 semanas son 1,963.05
+    if (!(await sol.libre('$1,036.95')) || !(await sol.ve('Cobras al menos')) || !(await sol.ve('Tu semana'))) return false;
+    await sol.foto('3-semana');
+    return (await ingreso(sol)) === 'weekly 3000  true 4' && (await hastaCuando('2027-01-06', 'el jueves 7 de enero')) && hastaCuando('2027-01-07', 'el jueves 14 de enero');
+  });
+  await paso('Al mes, cuenta el mes completo', async () => {
+    await hastaCuando('2027-01-05', 'Tu semana');
+    await cobrar('Una vez al mes', 'Siempre lo mismo', '24000');
+    return (await sol.libre('$15,500.00')) && (await sol.ve('Tu mes')) && (await sol.ve('Para todo enero'))
+      && (await ingreso(sol)) === 'monthly 24000  false 4' && (await hastaCuando('2027-01-29', 'Para todo febrero'));
+  });
+
+  // ---------- En pareja ----------
+  await api(ana.token, 'POST', 'income_sources', { user_id: ana.id, name: 'Sueldo', amount: 30000, frequency: 'monthly' });
+  await api(beto.token, 'POST', 'income_sources', { user_id: beto.id, name: 'Sueldo', amount: 11000, month_end_amount: 9000, frequency: 'biweekly' });
+  const hogar = (await filas(`insert into households (name, created_by) values ('Casa de prueba', $1) returning id`, [ana.id]))[0].id;
+  await pool.query(`insert into household_members (household_id, user_id, role) values ($1, $2, 'owner'), ($1, $3, 'member')`, [hogar, ana.id, beto.id]);
+  const g = await filas(`insert into expenses (user_id, name, amount, type, category, pay_period) values
+    ($1, 'Renta', 10000, 'fixed', 'rent', 'first'), ($1, 'Regalo', 500, 'fixed', 'other', 'both'), ($2, 'Luz', 1000, 'fixed', 'utilities', 'both') returning id, name, user_id`, [ana.id, beto.id]);
+  const gasto = (n) => g.find((x) => x.name === n);
+  for (const x of [gasto('Renta'), gasto('Luz')]) await pool.query('insert into shared_expenses (household_id, expense_id, user_id) values ($1, $2, $3)', [hogar, x.id, x.user_id]);
+  await pool.query(`insert into debts (user_id, name, debt_type, current_balance, initial_balance, minimum_payment, interest_rate) values ($1, 'Tarjeta', 'credit_card', 8000, 9000, 800, 45)`, [ana.id]);
+  const saldo = async (q, texto, monto) => { await q.abrir('/quincena'); return hasta(async () => { const t = await q.tarjeta('Entre ustedes').innerText(); return t.includes(texto) && t.includes(monto); }); };
+
+  // Ana cobra 30,000 al mes y Beto 20,000 en dos pagos distintos. De 11,000 compartidos, a Ana le tocan 6,600 y paga 10,000.
+  await paso('Aunque cobren distinto, ambos ven el mismo monto del mes', async () => {
+    const bien = (await saldo(ana, 'Beto te pasa este mes', '$3,400.00')) && (await saldo(beto, 'le pasas a Ana', '$3,400.00'));
+    await ana.foto('4-ana'); await verPorQue(beto); await beto.foto('4-beto');
+    return bien;
+  });
+  // Ana, por mes: 30,000 menos 6,600, 500 del regalo y 800 de la deuda. Beto, por quincena: 9,000 menos 4,000 de renta y 200 de luz.
+  await paso('Lo que puede gastar ya descuenta lo compartido, lo personal y las deudas', async () => (await ana.libre('$22,100.00')) && beto.libre('$4,800.00'));
+  await paso('Cambiar quién paga un gasto voltea el saldo para los dos', async () => {
+    await verPorQue(ana);
+    await ana.boton('Cambiar cómo se paga Renta').click();
+    const quien = (n) => ana.pagina.locator('.item-edit').getByRole('button', { name: n, exact: true }).click();
+    await quien('Beto');
+    const bien = (await ana.ve('le pasas a Beto')) && (await saldo(beto, 'Ana te pasa este mes', '$6,600.00'));
+    const marcados = await filas('select expense_id from shared_expenses where paid_by_partner');
+    await quien('Yo');
+    await ana.ve('Beto te pasa');
+    return bien && marcados.length === 1 && marcados[0].expense_id === gasto('Renta').id && saldo(ana, 'Beto te pasa', '$3,400.00');
+  });
+  await paso('"Ya le pasé" se guarda una sola vez aunque se toque dos, y ambos quedan a mano', async () => {
+    await saldo(beto, 'le pasas a Ana', '$3,400.00');
+    await beto.boton('Ya le pasé').first().dblclick();
+    await beto.ve('Están a mano');
+    const t = await filas('select month, from_user, to_user, amount from household_transfers');
+    return t.length === 1 && Object.values(t[0]).join() === ['2027-01-01', beto.id, ana.id, 3400].join() && saldo(ana, 'Están a mano', 'Beto marcó que ya te pasó $3,400.00');
+  });
+  await paso('Si después cambia un gasto, solo se pide la diferencia', async () => {
+    await api(ana.token, 'PATCH', 'expenses?id=eq.' + gasto('Renta').id, { amount: 8000 });
+    // Compartido 9,000: a Beto le tocaban 3,600, pagó 1,000 de luz y pasó 3,400.
+    return (await saldo(ana, 'le pasas a Beto', '$800.00')) && saldo(beto, 'Ana te pasa', '$800.00');
+  });
+  await paso('"Ya le pasé" se puede deshacer', async () => {
+    await beto.boton('Deshacer').click();
+    return (await beto.ve('$2,600.00')) && !(await filas('select id from household_transfers')).length;
+  });
+  await paso('Privacidad: corregir un pago es personal y los pagos no salen de la pareja', async () => {
+    await api(ana.token, 'POST', 'pay_corrections', { user_id: ana.id, frequency: 'monthly', period_start: '2027-02-01', amount: 1 });
+    await beto.boton('Ya le pasé').click(); await beto.ve('Están a mano');
+    const lee = async (q, tabla) => (await api(q.token, 'GET', tabla + '?select=*')).datos.length;
+    return (await lee(ana, 'pay_corrections')) === 1 && (await lee(beto, 'pay_corrections')) === 0 && (await lee(sol, 'household_transfers')) === 0
+      && (await lee(ana, 'household_transfers')) === 1 && (await lee(beto, 'debts')) === 0;
+  });
+  await paso('Privacidad: nadie marca pagos ni cambia gastos a nombre de otra persona', async () => {
+    const pago = (de, a, h = hogar) => ({ household_id: h, month: '2027-01-01', from_user: de.id, to_user: a.id, amount: 5 });
+    const intentos = [
+      await api(ana.token, 'POST', 'household_transfers', pago(beto, ana)),
+      await api(ana.token, 'POST', 'household_transfers', pago(ana, sol)),
+      await api(sol.token, 'POST', 'household_transfers', pago(sol, ana)),
+      await api(sol.token, 'POST', 'pay_corrections', { user_id: ana.id, frequency: 'monthly', period_start: '2027-02-01', amount: 1 }),
+    ];
+    await api(ana.token, 'DELETE', 'household_transfers?from_user=eq.' + beto.id);
+    for (const q of [beto, sol]) await api(q.token, 'PATCH', 'shared_expenses?expense_id=eq.' + gasto('Renta').id, { paid_by_partner: true });
+    await api(beto.token, 'PATCH', 'expenses?id=eq.' + gasto('Renta').id, { pay_period: 'second' });
+    const mudar = await api(beto.token, 'PATCH', 'shared_expenses?expense_id=eq.' + gasto('Luz').id, { user_id: ana.id });
+    return intentos.every((i) => !i.ok) && !mudar.ok && (await filas('select amount from household_transfers')).map((t) => t.amount).join() === '2600'
+      && !(await filas('select 1 from shared_expenses where paid_by_partner')).length
+      && (await filas('select pay_period from expenses where id = $1', [gasto('Renta').id]))[0].pay_period === 'first';
+  });
+  await paso('Si falta un dato por cargar, no muestra cuentas a medias', async () => {
+    await ana.p.route('**/rest/v1/shared_expenses**', (r) => r.abort());
+    await ana.abrir('/quincena');
+    const bien = (await ana.ve('No pudimos cargar tus cuentas')) && !(await ana.pagina.innerText()).includes('$');
+    await ana.p.unroute('**/rest/v1/shared_expenses**');
+    await ana.boton('Reintentar').click();
+    return bien && ana.ve('Entre ustedes');
+  });
+  await paso('Sin pareja, lo que estaba compartido vuelve a tocarle completo', async () => {
+    await api(beto.token, 'DELETE', 'household_members?user_id=eq.' + beto.id);
+    await ana.abrir('/quincena');
+    // 30,000 menos 8,000 de renta, 500 del regalo y 800 de la deuda
+    return (await ana.libre('$20,700.00')) && !(await ana.pagina.innerText()).includes('Entre ustedes');
+  });
+  anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
+} finally {
+  await navegador.close();
+  await lab.cerrar();
+}
+process.exit(lab.resumen());

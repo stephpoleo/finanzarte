@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
-import { IncomeSource, IncomeFrequency, toMonthlyAmount } from '../../models';
+import { IncomeSource, IncomeFrequency, PaySchedule, toMonthlyAmount } from '../../models';
 import { MOCK_INCOME_SOURCES } from '../../data/mock-data';
 
 @Injectable({
@@ -11,6 +11,9 @@ export class IncomeSourceService {
   private incomeSourcesData = signal<IncomeSource[]>([]);
 
   incomeSources = computed(() => this.incomeSourcesData());
+
+  /** False until a load succeeds: an empty list may just be a failed one. */
+  loaded = signal(false);
 
   totalIncome = computed(() =>
     this.incomeSourcesData().reduce((sum, s) => sum + toMonthlyAmount(s), 0)
@@ -22,6 +25,7 @@ export class IncomeSourceService {
   ) {
     if (this.env.isDevMode) {
       this.incomeSourcesData.set([...MOCK_INCOME_SOURCES]);
+      this.loaded.set(true);
     }
   }
 
@@ -45,10 +49,12 @@ export class IncomeSourceService {
 
     if (error) {
       console.error('Error loading income sources:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.incomeSourcesData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 
@@ -58,8 +64,10 @@ export class IncomeSourceService {
     is_gross?: boolean;
     gross_amount?: number;
     frequency?: IncomeFrequency;
-  }): Promise<{ data: IncomeSource | null; error: Error | null }> {
+  } & Partial<PaySchedule>): Promise<{ data: IncomeSource | null; error: Error | null }> {
     const access = this.env.checkAccess();
+    const { month_end_amount, is_variable, pay_weekday } = incomeSource;
+    const schedule = { month_end_amount, is_variable, pay_weekday };
     const now = new Date().toISOString();
 
     if (access.mode === 'dev') {
@@ -71,6 +79,7 @@ export class IncomeSourceService {
         is_gross: incomeSource.is_gross || false,
         gross_amount: incomeSource.gross_amount,
         frequency: incomeSource.frequency || 'monthly',
+        ...schedule,
         created_at: now,
         updated_at: now
       };
@@ -90,7 +99,8 @@ export class IncomeSourceService {
         amount: incomeSource.amount,
         is_gross: incomeSource.is_gross || false,
         gross_amount: incomeSource.gross_amount,
-        frequency: incomeSource.frequency || 'monthly'
+        frequency: incomeSource.frequency || 'monthly',
+        ...schedule // what is undefined is not sent
       })
       .select()
       .single();
