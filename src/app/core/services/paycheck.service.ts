@@ -126,6 +126,15 @@ export class PaycheckService {
     return toCents(monthlyToCycle(Math.max(0, monthly - this.savedAsExpense()), this.cycle()));
   });
 
+  /** The same by month, never more than what is left */
+  monthlySaving = computed(() => toCents(Math.min(
+    this.monthlyLeft(),
+    Math.max(0, this.savings().reduce((sum, s) => sum + s.monthly, 0) - this.savedAsExpense())
+  )));
+
+  /** Still without a purpose, after the payments and the goals. Recommendations start here. */
+  monthlyUnassigned = computed(() => toCents(this.monthlyLeft() - this.monthlySaving()));
+
   private afterPayments = computed(() => toCents(this.income() - this.committed()));
 
   /** What the payments leave room for: savings never make the figure negative */

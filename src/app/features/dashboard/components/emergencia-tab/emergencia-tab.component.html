@@ -45,7 +45,7 @@
       </div>
       <div class="emergency-rec">
         <span class="rec-label">Recomendación para ahorro</span>
-        <span class="rec-pct">{{ emergencyRecommendedPct }}% de lo que te queda</span>
+        <span class="rec-pct">{{ emergencyRecommendedPct }}% de lo que te queda{{ paycheck.monthlySaving() > 0 ? ' después de tus metas' : '' }}</span>
         <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}<wbr>/mes</span>
       </div>
     </div>

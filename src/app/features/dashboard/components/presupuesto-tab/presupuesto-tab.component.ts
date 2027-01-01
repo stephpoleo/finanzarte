@@ -325,8 +325,13 @@ export class PresupuestoTabComponent implements OnInit {
     return 0; // Final milestone reached
   }
 
+  /** What the goals already set aside. "Disponible" subtracts it too, so no recommendation may reuse it. */
+  get goalsAmount(): number {
+    return Math.min(this.paycheck.monthlySaving(), this.availableSavings);
+  }
+
   get emergencyAllocationAmount(): number {
-    return (this.emergencyRecommendedPct / 100) * this.availableSavings;
+    return (this.emergencyRecommendedPct / 100) * (this.availableSavings - this.goalsAmount);
   }
 
   get longtermAllocationAmount(): number {
@@ -589,7 +594,7 @@ export class PresupuestoTabComponent implements OnInit {
   private getSavingsAllocationParts(): { label: string; amount: number; color: string }[] {
     return [
       { label: 'Fondo de Emergencia', amount: this.emergencyAllocationAmount, color: '#06b6d4' },
-      { label: 'Ahorro a Largo Plazo', amount: this.longtermAllocationAmount, color: '#f59e0b' }
+      { label: 'Ahorros', amount: this.longtermAllocationAmount, color: '#f59e0b' }
     ];
   }
 
