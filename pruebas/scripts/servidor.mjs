@@ -231,6 +231,7 @@ export function iniciar(pool, W, puerto, cabeceras = {}) {
           if (!fs.existsSync(f) || fs.statSync(f).isDirectory()) f = path.join(W, 'index.html');
           const m = {
             '.js': 'text/javascript',
+            '.mjs': 'text/javascript',
             '.css': 'text/css',
             '.html': 'text/html',
             '.svg': 'image/svg+xml',
