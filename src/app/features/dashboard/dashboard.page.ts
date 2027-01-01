@@ -26,8 +26,7 @@ import {
   peopleOutline,
   flameOutline,
   mailOutline,
-  calendarOutline,
-  checkmarkCircleOutline,
+  cashOutline,
   chevronForwardOutline
 } from 'ionicons/icons';
 
@@ -44,7 +43,7 @@ import { ShortTermGoalService } from '../../core/services/short-term-goal.servic
 import { HouseholdService } from '../../core/services/household.service';
 import { DebtService } from '../../core/services/debt.service';
 import { PaycheckService } from '../../core/services/paycheck.service';
-import { QuincenaPipe } from '../../shared/pipes/quincena.pipe';
+import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 
 import { PresupuestoTabComponent } from './components/presupuesto-tab/presupuesto-tab.component';
 import { DeudasTabComponent } from './components/deudas-tab/deudas-tab.component';
@@ -66,7 +65,7 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
     IonRefresher,
     IonRefresherContent,
     IonIcon,
-    QuincenaPipe,
+    CurrencyMxnPipe,
     PresupuestoTabComponent,
     DeudasTabComponent,
     EmergenciaTabComponent,
@@ -111,9 +110,8 @@ export class DashboardPage implements OnInit {
       peopleOutline,
       flameOutline,
       mailOutline,
-      calendarOutline,
-      checkmarkCircleOutline,
-      chevronForwardOutline
+      cashOutline,
+          chevronForwardOutline
     });
   }
 

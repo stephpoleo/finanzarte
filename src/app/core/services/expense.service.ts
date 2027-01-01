@@ -2,7 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
 import { AnalyticsService } from './analytics.service';
-import { Expense, ExpenseType, ExpenseCategory, PayPeriod } from '../../models';
+import { Expense, ExpenseType, ExpenseCategory } from '../../models';
 import { MOCK_EXPENSES } from '../../data/mock-data';
 
 @Injectable({
@@ -81,7 +81,6 @@ export class ExpenseService {
     amount: number;
     type: ExpenseType;
     category: ExpenseCategory;
-    pay_period?: PayPeriod;
   }): Promise<{ data: Expense | null; error: Error | null }> {
     const access = this.env.checkAccess();
     const now = new Date().toISOString();
@@ -94,7 +93,6 @@ export class ExpenseService {
         amount: expense.amount,
         type: expense.type,
         category: expense.category,
-        pay_period: expense.pay_period,
         created_at: now,
         updated_at: now
       };
@@ -113,8 +111,7 @@ export class ExpenseService {
         name: expense.name,
         amount: expense.amount,
         type: expense.type,
-        category: expense.category,
-        ...(expense.pay_period ? { pay_period: expense.pay_period } : {})
+        category: expense.category
       })
       .select()
       .single();

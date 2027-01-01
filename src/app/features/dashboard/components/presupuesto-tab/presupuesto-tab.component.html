@@ -101,6 +101,12 @@
                   <option value="annual">Anual</option>
                 </select>
               </div>
+              @if (editIncome.frequency === 'biweekly' && editIncome.month_end_amount != null) {
+                <label class="form-row month-end">
+                  <span>Pago de fin de mes</span>
+                  <input appAmountInput [(ngModel)]="editIncome.month_end_amount"/>
+                </label>
+              }
               <div class="form-btns-inline">
                 <button class="btn-save" aria-label="Guardar" (click)="saveIncomeEdit()">
                   <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
@@ -115,7 +121,7 @@
               <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
               <div class="income-item-info">
                 <span class="income-item-name">{{ income.name }}</span>
-                <span class="income-item-badge">{{ income.amount | currencyMxn }}{{ getFrequencyLabel(income.frequency) }}</span>
+                <span class="income-item-badge">{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
               </div>
               <div class="row-actions">
                 <button type="button" class="row-action" (click)="startEditIncome(income)" [attr.aria-label]="'Editar ' + income.name">

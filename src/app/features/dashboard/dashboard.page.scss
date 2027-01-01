@@ -191,7 +191,7 @@
   }
 }
 
-/* Way into the closing: the one thing to do on payday */
+/* What is left to spend, always in sight */
 .paycheck-entry {
   display: flex;
   align-items: center;
@@ -225,6 +225,12 @@
 
   strong {
     font-size: 1rem;
+  }
+
+  .paycheck-amount {
+    font-size: 1.75rem;
+    line-height: 1.2;
+    overflow-wrap: anywhere;
   }
 
   span span {

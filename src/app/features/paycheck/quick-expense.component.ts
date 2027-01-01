@@ -1,9 +1,8 @@
 import { Component, inject, output, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ExpenseService } from '../../core/services/expense.service';
-import { ExpenseCategory, ExpenseType, PayPeriod } from '../../models';
+import { ExpenseCategory, ExpenseType } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
-import { PayPeriodPickerComponent } from './pay-period-picker.component';
 
 interface Suggestion {
   name: string;
@@ -23,7 +22,7 @@ const SUGGESTIONS: Suggestion[] = [
 @Component({
   selector: 'app-quick-expense',
   standalone: true,
-  imports: [FormsModule, AmountInputDirective, PayPeriodPickerComponent],
+  imports: [FormsModule, AmountInputDirective],
   template: `
     <form (ngSubmit)="add()">
       <div class="chips" role="group" aria-label="Gastos comunes">
@@ -40,8 +39,6 @@ const SUGGESTIONS: Suggestion[] = [
         <span>¿Cuánto es al mes?</span>
         <input appAmountInput name="amount" [(ngModel)]="amount" />
       </label>
-      <p class="field-label" id="when">¿Cuándo lo pagas?</p>
-      <app-pay-period-picker labelledBy="when" [value]="period()" (valueChange)="period.set($event)" />
 
       @if (message()) {
         <p class="form-error" role="alert">{{ message() }}</p>
@@ -59,7 +56,6 @@ export class QuickExpenseComponent {
   suggestions = SUGGESTIONS;
   name = '';
   amount = 0;
-  period = signal<PayPeriod>('both');
   saving = signal(false);
   message = signal('');
 
@@ -78,8 +74,7 @@ export class QuickExpenseComponent {
       name,
       amount: this.amount,
       type: known?.type ?? 'fixed',
-      category: known?.category ?? 'other',
-      pay_period: this.period()
+      category: known?.category ?? 'other'
     });
     this.saving.set(false);
 
@@ -89,7 +84,6 @@ export class QuickExpenseComponent {
     }
     this.name = '';
     this.amount = 0;
-    this.period.set('both');
     this.added.emit();
   }
 }

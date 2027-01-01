@@ -1,41 +1,44 @@
 import { Expense } from './expense.model';
+import { IncomeSource, toMonthlyAmount } from './income-source.model';
 
-/** One of the two halves of a month: 1st to 15th, or 16th to the end. */
-export interface Quincena {
-  /** First day, as YYYY-MM-DD. It identifies the half in the database. */
+export type PayFrequency = 'weekly' | 'biweekly' | 'monthly';
+
+/** The days that one payment has to last. */
+export interface PayCycle {
+  frequency: PayFrequency;
+  /** First day, as YYYY-MM-DD */
   start: string;
-  half: 'first' | 'second';
-  /** Payday that ends it, which is also the day of the next closing */
+  /** Which half of the month it is, for who is paid every quincena */
+  half?: 'first' | 'second';
   nextPayday: Date;
 }
 
-/** The user's confirmation that a quincena is settled. Only they can see it. */
-export interface PaycheckClosing {
+/** One payment that was different from the usual. Only the user sees it. */
+export interface PayCorrection {
   id: string;
   user_id: string;
+  frequency: PayFrequency;
   period_start: string;
-  income: number;
-  committed: number;
-  closed_at: string;
+  amount: number;
 }
 
-/** Money one person already passed to the other for a quincena. */
+/** Money one person already passed to the other for a month. */
 export interface HouseholdTransfer {
   id: string;
   household_id: string;
-  period_start: string;
+  month: string;
   from_user: string;
   to_user: string;
   amount: number;
   created_at: string;
 }
 
-/** An expense as it counts in one quincena. */
+/** An expense as it counts for the user. */
 export interface PaycheckItem {
   expense: Expense;
-  /** What is paid in this quincena, before splitting it */
-  amount: number;
-  /** The user's part of that amount */
+  /** The user's part of the whole month */
+  monthly: number;
+  /** The user's part in the current pay cycle */
   mine: number;
   shared: boolean;
   /** Added by the user, who is the only one who can change it */
@@ -43,9 +46,16 @@ export interface PaycheckItem {
   paidByMe: boolean;
 }
 
-const pad = (n: number) => String(n).padStart(2, '0');
+/** Same number of weeks in a month as INCOME_FREQUENCIES */
+const WEEKS_PER_MONTH = 4.33;
+const FRIDAY = 5;
 
-/** Paydays are the 15th and the last day of the month, or the Friday before a weekend. */
+export function toDateKey(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
+
+/** A payday that falls on a weekend moves to the Friday before. */
 function payday(year: number, month: number, day: number): Date {
   const date = new Date(year, month, day);
   const weekday = date.getDay();
@@ -54,36 +64,75 @@ function payday(year: number, month: number, day: number): Date {
   return date;
 }
 
-/** The quincena a day belongs to, in the device's own time zone. */
-export function quincenaOf(date: Date): Quincena {
-  const year = date.getFullYear();
-  const month = date.getMonth();
-  const first = date.getDate() <= 15;
-  return {
-    start: `${year}-${pad(month + 1)}-${first ? '01' : '16'}`,
-    half: first ? 'first' : 'second',
-    nextPayday: first ? payday(year, month, 15) : payday(year, month + 1, 0)
-  };
+/** The source that sets the rhythm: the one that brings in the most. */
+export function mainIncome(sources: IncomeSource[]): IncomeSource | null {
+  return sources.reduce<IncomeSource | null>(
+    (main, s) => !main || toMonthlyAmount(s) > toMonthlyAmount(main) ? s : main, null);
 }
 
-export function quincenaAfter(quincena: Quincena): Quincena {
-  const [year, month] = quincena.start.split('-').map(Number);
-  return quincenaOf(quincena.half === 'first' ? new Date(year, month - 1, 16) : new Date(year, month, 1));
+/** The cycle that today's money is for, in the device's own time zone. */
+export function payCycleOf(today: Date, main: IncomeSource | null): PayCycle {
+  const year = today.getFullYear();
+  const month = today.getMonth();
+  const day = today.getDate();
+
+  if (main?.frequency === 'weekly') {
+    const daysSincePayday = (today.getDay() - (main.pay_weekday ?? FRIDAY) + 7) % 7;
+    return {
+      frequency: 'weekly',
+      start: toDateKey(new Date(year, month, day - daysSincePayday)),
+      nextPayday: new Date(year, month, day - daysSincePayday + 7)
+    };
+  }
+
+  // From payday on, the money is for the days that follow.
+  const monthEnd = payday(year, month + 1, 0);
+  const nextMonth = today >= monthEnd;
+  const first = new Date(year, nextMonth ? month + 1 : month, 1);
+  const firstYear = first.getFullYear();
+  const firstMonth = first.getMonth();
+
+  if (main?.frequency === 'biweekly') {
+    const middle = payday(firstYear, firstMonth, 15);
+    return !nextMonth && today >= middle
+      ? { frequency: 'biweekly', half: 'second', start: toDateKey(new Date(year, month, 16)), nextPayday: monthEnd }
+      : { frequency: 'biweekly', half: 'first', start: toDateKey(first), nextPayday: middle };
+  }
+
+  return { frequency: 'monthly', start: toDateKey(first), nextPayday: payday(firstYear, firstMonth + 1, 0) };
 }
 
-/** From payday on, the money is for the quincena that follows. */
-export function isPaydayReached(quincena: Quincena, today: Date): boolean {
-  return today >= quincena.nextPayday;
+/** Even part of a monthly amount that belongs to one cycle */
+export function monthlyToCycle(amount: number, cycle: PayCycle): number {
+  if (cycle.frequency === 'weekly') return amount / WEEKS_PER_MONTH;
+  return cycle.frequency === 'biweekly' ? amount / 2 : amount;
 }
 
-/** Part of a monthly expense that is paid in a quincena. */
-export function amountInQuincena(expense: Expense, half: Quincena['half']): number {
+/** What a source brings in one cycle. The first half of the month lives on the month-end payment. */
+export function incomeInCycle(source: IncomeSource, cycle: PayCycle): number {
+  if (source.frequency !== cycle.frequency) return monthlyToCycle(toMonthlyAmount(source), cycle);
+  return cycle.half === 'first' ? source.month_end_amount ?? source.amount : source.amount;
+}
+
+/** What has to be set aside in one cycle for a monthly expense. */
+export function expenseInCycle(expense: Expense, cycle: PayCycle): number {
   const period = expense.pay_period ?? 'both';
-  if (period === 'both') return expense.amount / 2;
-  return period === half ? expense.amount : 0;
+  if (!cycle.half || period === 'both') return monthlyToCycle(expense.amount, cycle);
+  return period === cycle.half ? expense.amount : 0;
 }
 
 /** Rounds to cents the same way for both signs, so the couple sees the same figure. */
 export function toCents(amount: number): number {
   return Math.sign(amount) * Math.round(Math.abs(amount) * 100 + 1e-6) / 100;
+}
+
+/** How the app names the cycle, and how long its money has to last. */
+export function cycleLabels(cycle: PayCycle): { title: string; until: string } {
+  const title = { weekly: 'Tu semana', biweekly: 'Tu quincena', monthly: 'Tu mes' }[cycle.frequency];
+  if (cycle.frequency === 'monthly') {
+    const [year, month] = cycle.start.split('-').map(Number);
+    return { title, until: `Para todo ${new Date(year, month - 1, 1).toLocaleDateString('es-MX', { month: 'long' })}` };
+  }
+  const date = cycle.nextPayday.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' }).replace(',', '');
+  return { title, until: `Hasta tu próximo pago, el ${date}` };
 }

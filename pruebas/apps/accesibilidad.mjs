@@ -116,12 +116,25 @@ try {
   const pulsar = (nombre) => nueva.locator('app-first-steps').getByRole('button', { name: nombre }).click();
   await revisar(nueva, 'Preguntas 1');
   await pulsar('Cada quincena');
+  await pulsar('Dos montos distintos');
   await pulsar('Seguir'); // sin monto: muestra el error
   await revisar(nueva, 'Preguntas 2');
-  await nueva.locator('input[name=income]').fill('12000');
+  await nueva.locator('input[name=amount]').fill('12000');
+  await nueva.locator('input[name=monthEnd]').fill('10000');
   await pulsar('Seguir');
   await pulsar('Renta');
   await revisar(nueva, 'Preguntas 3');
+  await nueva.locator('app-first-steps').getByRole('button', { name: 'Ver cuánto puedo gastar' }).click();
+  await nueva.locator('.free-amount').waitFor();
+  await revisar(nueva, 'Puedes gastar');
+  await nueva.getByLabel('Cambiar lo que cobras').click();
+  await nueva.getByRole('button', { name: 'Cambiar cómo cobro siempre' }).click();
+  await revisar(nueva, 'Cambiar cada cuánto cobra');
+  await nueva.getByRole('button', { name: 'Cada semana' }).click();
+  await revisar(nueva, 'Cobro semanal');
+  await abrir(nueva, '/dashboard');
+  await nueva.getByLabel('Editar Sueldo').click();
+  await revisar(nueva, 'Inicio con dos montos');
   await nueva.close();
 
   for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
@@ -168,7 +181,9 @@ try {
   }
   const abrirQuincena = async () => {
     await abrir(p, '/quincena');
-    await p.getByLabel('Cambiar cuándo se paga Renta').click();
+    await p.getByLabel('Cambiar lo que cobras').click();
+    await p.getByRole('button', { name: 'Ver por qué' }).click();
+    await p.getByLabel('Cambiar cómo se paga Renta').click();
     await p.locator('app-paycheck').getByRole('button', { name: 'Falta un gasto' }).click();
   };
   await abrirQuincena();
@@ -176,9 +191,6 @@ try {
   await p.emulateMedia({ colorScheme: 'dark' });
   await abrirQuincena();
   await revisar(p, 'Quincena en modo oscuro');
-  await p.locator('app-paycheck').getByRole('button', { name: 'Listo' }).click();
-  await p.locator('app-paycheck .closed').waitFor();
-  await revisar(p, 'Quincena cerrada');
   for (const [pantalla, ruta] of [['Presupuesto', '/dashboard'], ['Gastos', '/expenses'], ['Editar gasto', `/expenses/edit/${ana.renta}`], ['Metas', '/savings'],
     ['Detalle de meta', `/savings/${ana.meta}`], ['Sueldo', '/salary'], ['Configuración', '/settings']]) {
     await abrir(p, ruta);

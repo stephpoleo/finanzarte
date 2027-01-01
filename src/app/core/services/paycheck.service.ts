@@ -6,19 +6,25 @@ import { IncomeSourceService } from './income-source.service';
 import { HouseholdService } from './household.service';
 import { DebtService } from './debt.service';
 import {
-  amountInQuincena,
+  cycleLabels,
   Expense,
+  expenseInCycle,
   HouseholdTransfer,
-  isPaydayReached,
-  PaycheckClosing,
+  incomeInCycle,
+  mainIncome,
+  monthlyToCycle,
+  PayCorrection,
   PaycheckItem,
-  Quincena,
-  quincenaAfter,
-  quincenaOf,
-  toCents
+  payCycleOf,
+  toCents,
+  toDateKey
 } from '../../models';
 
-/** What comes in, what has to be paid and what is left in one quincena. */
+/**
+ * What the user can spend until their next payday. It works by itself from what
+ * is already saved. Between the couple everything is monthly, because each
+ * person may be paid on different days.
+ */
 @Injectable({
   providedIn: 'root'
 })
@@ -31,23 +37,14 @@ export class PaycheckService {
   private debts = inject(DebtService);
 
   private today = signal(new Date());
-  private closingsData = signal<PaycheckClosing[]>([]);
+  private correctionsData = signal<PayCorrection[]>([]);
   private transfersData = signal<HouseholdTransfer[]>([]);
   private recordsLoaded = signal(this.env.isDevMode);
 
-  /** The quincena in progress and the next one: the only two that can be closed. */
-  options = computed<[Quincena, Quincena]>(() => {
-    const current = quincenaOf(this.today());
-    return [current, quincenaAfter(current)];
-  });
-
-  selectedStart = signal('');
-
-  quincena = computed(() => {
-    const [current, next] = this.options();
-    return [current, next].find(q => q.start === this.selectedStart())
-      ?? (isPaydayReached(current, this.today()) ? next : current);
-  });
+  main = computed(() => mainIncome(this.incomeSources.incomeSources()));
+  cycle = computed(() => payCycleOf(this.today(), this.main()));
+  labels = computed(() => cycleLabels(this.cycle()));
+  month = computed(() => toDateKey(new Date(this.today().getFullYear(), this.today().getMonth(), 1)));
 
   /** Every figure below is wrong if one of its parts failed to load. */
   ready = computed(() =>
@@ -55,19 +52,15 @@ export class PaycheckService {
     && this.debts.loaded() && this.household.detailLoaded()
   );
 
-  closing = computed(() => this.closingsData().find(c => c.period_start === this.quincena().start) ?? null);
+  correction = computed(() => this.correctionsData().find(c =>
+    c.frequency === this.cycle().frequency && c.period_start === this.cycle().start) ?? null);
 
-  /** Closings of earlier quincenas, newest first */
-  previousClosings = computed(() =>
-    this.closingsData()
-      .filter(c => c.period_start < this.options()[0].start)
-      .sort((a, b) => b.period_start.localeCompare(a.period_start))
-      .slice(0, 3)
+  usualIncome = computed(() =>
+    toCents(this.incomeSources.incomeSources().reduce((sum, s) => sum + incomeInCycle(s, this.cycle()), 0))
   );
+  income = computed(() => this.correction()?.amount ?? this.usualIncome());
 
-  estimatedIncome = computed(() => toCents(this.incomeSources.totalIncome() / 2));
-
-  /** Expenses of the user and the couple, including those with nothing to pay in this quincena */
+  /** Expenses of the user and the couple, including those with nothing to pay in this cycle */
   items = computed<PaycheckItem[]>(() => {
     const hasPartner = !!this.household.partner();
     const mine = this.expenses.expenses().map(e => this.toItem(e, true, hasPartner && this.household.isSharedExpense(e.id)));
@@ -75,24 +68,30 @@ export class PaycheckService {
     return [...mine, ...theirs].sort((a, b) => b.mine - a.mine);
   });
 
-  debtPayment = computed(() => this.debts.totalMinimumPayment() / 2);
+  debtPayment = computed(() => monthlyToCycle(this.debts.totalMinimumPayment(), this.cycle()));
 
   /** The user's part of everything: their expenses, their share of the couple's and their debts */
-  committed = computed(() => toCents(this.items().reduce((sum, i) => sum + i.mine, this.debtPayment())));
+  committed = computed(() => toCents(this.sum(i => i.mine) + this.debtPayment()));
 
-  sharedTotal = computed(() => toCents(this.sum(i => i.shared ? i.amount : 0)));
-  mySharedPart = computed(() => toCents(this.sum(i => i.shared ? i.mine : 0)));
-  sharedPaidByMe = computed(() => toCents(this.sum(i => i.shared && i.paidByMe ? i.amount : 0)));
-  sharedPaidByPartner = computed(() => toCents(this.sum(i => i.shared && !i.paidByMe ? i.amount : 0)));
+  /** Negative when what has to be paid is more than what came in */
+  free = computed(() => toCents(this.income() - this.committed()));
+
+  // ==================== Between the couple, by month ====================
+
+  sharedTotal = computed(() => toCents(this.sum(i => i.shared ? i.expense.amount : 0)));
+  mySharedPart = computed(() => toCents(this.sum(i => i.shared ? i.monthly : 0)));
+  sharedPaidByMe = computed(() => toCents(this.sum(i => i.shared && i.paidByMe ? i.expense.amount : 0)));
+  sharedPaidByPartner = computed(() => toCents(this.sharedTotal() - this.sharedPaidByMe()));
 
   transfersSent = computed(() => this.transfersFrom(this.env.getUserId(), this.household.partner()?.user_id));
-  transfersReceived = computed(() => this.transfersFrom(this.household.partner()?.user_id, this.env.getUserId()));
   totalSent = computed(() => this.transfersSent().reduce((sum, t) => sum + t.amount, 0));
-  totalReceived = computed(() => this.transfersReceived().reduce((sum, t) => sum + t.amount, 0));
+  totalReceived = computed(() =>
+    this.transfersFrom(this.household.partner()?.user_id, this.env.getUserId()).reduce((sum, t) => sum + t.amount, 0)
+  );
 
   /** Positive: the user still has to pass this to their partner. Negative: the partner does. */
   balance = computed(() =>
-    toCents(this.sum(i => i.shared ? i.mine - (i.paidByMe ? i.amount : 0) : 0) - this.totalSent() + this.totalReceived())
+    toCents(this.sum(i => i.shared ? i.monthly - (i.paidByMe ? i.expense.amount : 0) : 0) - this.totalSent() + this.totalReceived())
   );
 
   private sum(part: (item: PaycheckItem) => number): number {
@@ -100,23 +99,21 @@ export class PaycheckService {
   }
 
   private toItem(expense: Expense, own: boolean, shared: boolean): PaycheckItem {
-    const amount = amountInQuincena(expense, this.quincena().half);
+    const part = (amount: number) => shared
+      ? this.household.calculateMyShare(amount, this.incomeSources.totalIncome(), this.household.getPartnerIncome())
+      : amount;
     return {
       expense,
       own,
       shared,
-      amount,
-      mine: shared
-        ? this.household.calculateMyShare(amount, this.incomeSources.totalIncome(), this.household.getPartnerIncome())
-        : amount,
+      monthly: part(expense.amount),
+      mine: part(expenseInCycle(expense, this.cycle())),
       paidByMe: !shared || own !== this.household.isPaidByPartner(expense.id)
     };
   }
 
   private transfersFrom(from?: string, to?: string): HouseholdTransfer[] {
-    return this.transfersData().filter(t =>
-      t.period_start === this.quincena().start && t.from_user === from && t.to_user === to
-    );
+    return this.transfersData().filter(t => t.month === this.month() && t.from_user === from && t.to_user === to);
   }
 
   // ==================== Load ====================
@@ -131,51 +128,69 @@ export class PaycheckService {
     ]);
   }
 
-  /** Closings and transfers. RLS returns only those the user may see. */
+  /** Corrections and transfers. RLS returns only those the user may see. */
   async loadRecords(): Promise<void> {
     this.today.set(new Date());
     const access = this.env.checkAccess();
     if (access.mode !== 'prod') return;
 
-    const [closings, transfers] = await Promise.all([
-      this.supabase.client.from('paycheck_closings').select('*')
-        .eq('user_id', access.userId).order('period_start', { ascending: false }).limit(6),
+    const [corrections, transfers] = await Promise.all([
+      this.supabase.client.from('pay_corrections').select('*')
+        .eq('user_id', access.userId).order('period_start', { ascending: false }).limit(10),
       this.supabase.client.from('household_transfers').select('*')
-        .gte('period_start', quincenaOf(new Date()).start)
+        .eq('month', this.month())
     ]);
 
-    if (closings.data) this.closingsData.set(closings.data);
+    if (corrections.data) this.correctionsData.set(corrections.data);
     if (transfers.data) this.transfersData.set(transfers.data);
-    this.recordsLoaded.set(!closings.error && !transfers.error);
+    this.recordsLoaded.set(!corrections.error && !transfers.error);
   }
 
   // ==================== Save ====================
 
-  /** Closes the selected quincena, or updates it if it was already closed. */
-  async close(income: number): Promise<{ error: Error | null }> {
+  /** Uses another amount for the current cycle only. */
+  async correctIncome(amount: number): Promise<{ error: Error | null }> {
     const access = this.env.checkAccess();
     if (access.mode === 'error') return { error: access.error };
 
     const row = {
       user_id: access.userId,
-      period_start: this.quincena().start,
-      income,
-      committed: this.committed(),
-      closed_at: new Date().toISOString()
+      frequency: this.cycle().frequency,
+      period_start: this.cycle().start,
+      amount
     };
-    let saved: PaycheckClosing = { id: row.period_start, ...row };
+    let saved: PayCorrection = { id: row.period_start, ...row };
 
     if (access.mode === 'prod') {
       const { data, error } = await this.supabase.client
-        .from('paycheck_closings')
-        .upsert(row, { onConflict: 'user_id,period_start' })
+        .from('pay_corrections')
+        .upsert(row, { onConflict: 'user_id,frequency,period_start' })
         .select()
         .single();
       if (error) return { error: new Error(error.message) };
       saved = data;
     }
 
-    this.closingsData.update(list => [saved, ...list.filter(c => c.period_start !== saved.period_start)]);
+    this.correctionsData.update(list => [
+      saved,
+      ...list.filter(c => c.period_start !== saved.period_start || c.frequency !== saved.frequency)
+    ]);
+    return { error: null };
+  }
+
+  /** Goes back to the usual amount. */
+  async removeCorrection(): Promise<{ error: Error | null }> {
+    const access = this.env.checkAccess();
+    if (access.mode === 'error') return { error: access.error };
+
+    const id = this.correction()?.id;
+    if (!id) return { error: null };
+    if (access.mode === 'prod') {
+      const { error } = await this.supabase.client.from('pay_corrections').delete().eq('id', id);
+      if (error) return { error: new Error(error.message) };
+    }
+
+    this.correctionsData.update(list => list.filter(c => c.id !== id));
     return { error: null };
   }
 
@@ -195,7 +210,7 @@ export class PaycheckService {
 
     const row = {
       household_id: household.id,
-      period_start: this.quincena().start,
+      month: this.month(),
       from_user: access.userId,
       to_user: partner.user_id,
       amount
@@ -216,7 +231,7 @@ export class PaycheckService {
     return { error: null };
   }
 
-  /** Removes what the user marked as passed in the selected quincena. */
+  /** Removes what the user marked as passed this month. */
   async undoPassed(): Promise<{ error: Error | null }> {
     const access = this.env.checkAccess();
     if (access.mode === 'error') return { error: access.error };

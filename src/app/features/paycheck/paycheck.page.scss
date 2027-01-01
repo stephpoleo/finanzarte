@@ -47,10 +47,43 @@ li {
   padding: 0 0 4px;
 }
 
-/* Money is what people look for first */
-input[name='income'] {
-  font-size: 1.5rem;
-  font-weight: 700;
+.free-amount {
+  font-size: 2.75rem;
+}
+
+.until {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.income-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 0.875rem;
+  color: #374151;
+}
+
+.payment-form {
+  padding-bottom: 8px;
+}
+
+.why ion-icon {
+  transition: transform 0.2s;
+}
+
+.why.open ion-icon {
+  transform: rotate(180deg);
+}
+
+.why-title {
+  margin: 20px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
 }
 
 .settle-text {
@@ -83,31 +116,6 @@ input[name='income'] {
   --accent: #dc2626;
   --accent-strong: #b91c1c;
   --accent-soft: #fee2e2;
-}
-
-.closed {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  margin: 16px 0 0;
-  padding: 12px;
-  border-radius: 12px;
-  background: #d1fae5;
-  color: #065f46;
-  font-size: 0.875rem;
-
-  ion-icon {
-    flex-shrink: 0;
-    font-size: 24px;
-  }
-}
-
-.previous {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  gap: 4px 12px;
-  font-size: 0.875rem;
 }
 
 .invite {

@@ -16,9 +16,7 @@ import {
 import { addIcons } from 'ionicons';
 import {
   arrowBackOutline,
-  cardOutline,
-  cashOutline,
-  checkmarkCircleOutline,
+  chevronDownOutline,
   peopleOutline,
   walletOutline
 } from 'ionicons/icons';
@@ -26,12 +24,12 @@ import { ExpenseService } from '../../core/services/expense.service';
 import { HouseholdService } from '../../core/services/household.service';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { PaycheckService } from '../../core/services/paycheck.service';
-import { PaycheckItem, PayPeriod, toCents } from '../../models';
+import { PaycheckItem, PayPeriod } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
-import { QuincenaPipe } from '../../shared/pipes/quincena.pipe';
 import { FirstStepsComponent } from './first-steps.component';
 import { PayPeriodPickerComponent } from './pay-period-picker.component';
+import { PayScheduleComponent } from './pay-schedule.component';
 import { QuickExpenseComponent } from './quick-expense.component';
 
 @Component({
@@ -48,9 +46,9 @@ import { QuickExpenseComponent } from './quick-expense.component';
     IonToolbar,
     AmountInputDirective,
     CurrencyMxnPipe,
-    QuincenaPipe,
     FirstStepsComponent,
     PayPeriodPickerComponent,
+    PayScheduleComponent,
     QuickExpenseComponent
   ],
   templateUrl: './paycheck.page.html',
@@ -67,28 +65,18 @@ export class PaycheckPage implements ViewWillEnter {
   loading = signal(true);
   firstSteps = signal(false);
   saving = signal(false);
+  showWhy = signal(false);
+  editing = signal<'' | 'payment' | 'schedule'>('');
   addingExpense = signal(false);
   showOthers = signal(false);
   editingId = signal('');
+  typedIncome = 0;
 
-  /** What the user typed, by quincena, until they close it */
-  private typedIncome = signal<Record<string, number>>({});
-
-  income = computed(() =>
-    this.typedIncome()[this.paycheck.quincena().start]
-    ?? this.paycheck.closing()?.income
-    ?? this.paycheck.estimatedIncome()
-  );
-  free = computed(() => toCents(this.income() - this.paycheck.committed()));
-  dueNow = computed(() => this.paycheck.items().filter(i => i.amount > 0));
-  dueLater = computed(() => this.paycheck.items().filter(i => i.amount === 0));
-  paidMonthly = computed(() => this.incomeSources.incomeSources().some(s => s.frequency === 'monthly'));
-
-  /** Something changed since it was closed, so the saved figures are old. */
-  outdated = computed(() => {
-    const closing = this.paycheck.closing();
-    return !!closing && (closing.income !== this.income() || closing.committed !== this.paycheck.committed());
-  });
+  dueNow = computed(() => this.paycheck.items().filter(i => i.mine > 0));
+  /** Paid with the other payment of the month */
+  dueLater = computed(() => this.paycheck.items().filter(i => i.mine === 0 && i.monthly > 0));
+  isVariable = computed(() => !!this.paycheck.main()?.is_variable);
+  partLabel = computed(() => ({ weekly: 'Una parte cada semana', biweekly: 'La mitad en cada quincena', monthly: '' })[this.paycheck.cycle().frequency]);
 
   partnerName = computed(() => {
     const name = this.household.partner()?.full_name?.trim();
@@ -98,12 +86,8 @@ export class PaycheckPage implements ViewWillEnter {
     this.household.splitMode() === 'proportional' && this.household.getPartnerIncome() === 0
   );
 
-  nextClosingDate = computed(() =>
-    this.paycheck.quincena().nextPayday.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })
-  );
-
   constructor() {
-    addIcons({ arrowBackOutline, cardOutline, cashOutline, checkmarkCircleOutline, peopleOutline, walletOutline });
+    addIcons({ arrowBackOutline, chevronDownOutline, peopleOutline, walletOutline });
   }
 
   ionViewWillEnter(): void {
@@ -130,14 +114,23 @@ export class PaycheckPage implements ViewWillEnter {
     this.nav.navigateForward('/settings');
   }
 
-  select(start: string): void {
-    this.paycheck.selectedStart.set(start);
-    this.editingId.set('');
+  editPayment(): void {
+    this.typedIncome = this.paycheck.income();
+    this.editing.update(e => e ? '' : 'payment');
   }
 
-  setIncome(income: number): void {
-    const start = this.paycheck.quincena().start;
-    this.typedIncome.update(typed => ({ ...typed, [start]: income }));
+  async savePayment(): Promise<void> {
+    await this.save(() => this.paycheck.correctIncome(this.typedIncome), () => this.editing.set(''));
+  }
+
+  async useUsualPayment(): Promise<void> {
+    await this.save(() => this.paycheck.removeCorrection(), () => this.editing.set(''));
+  }
+
+  /** What the user changed for good wins over this payment's correction. */
+  async scheduleSaved(): Promise<void> {
+    this.editing.set('');
+    await this.useUsualPayment();
   }
 
   toggleEditing(item: PaycheckItem): void {
@@ -160,17 +153,16 @@ export class PaycheckPage implements ViewWillEnter {
     return this.save(() => this.paycheck.undoPassed());
   }
 
-  close(): Promise<void> {
-    return this.save(() => this.paycheck.close(this.income()));
-  }
-
   /** One change at a time: a double tap must not save twice. */
-  private async save(action: () => Promise<{ error: Error | null }>): Promise<void> {
+  private async save(action: () => Promise<{ error: Error | null }>, done?: () => void): Promise<void> {
     if (this.saving()) return;
     this.saving.set(true);
     const { error } = await action().catch(() => ({ error: new Error('') }));
     this.saving.set(false);
-    if (!error) return;
+    if (!error) {
+      done?.();
+      return;
+    }
 
     const toast = await this.toasts.create({
       message: error.message.startsWith('El monto cambió')

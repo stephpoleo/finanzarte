@@ -81,7 +81,7 @@ export class PresupuestoTabComponent implements OnInit {
 
   // Income edit state
   editingIncomeId: string | null = null;
-  editIncome: { name: string; amount: number; frequency: IncomeFrequency } = {
+  editIncome: { name: string; amount: number; frequency: IncomeFrequency; month_end_amount?: number | null } = {
     name: '',
     amount: 0,
     frequency: 'monthly'
@@ -382,7 +382,8 @@ export class PresupuestoTabComponent implements OnInit {
     this.editIncome = {
       name: income.name,
       amount: income.amount,
-      frequency: income.frequency
+      frequency: income.frequency,
+      month_end_amount: income.month_end_amount
     };
   }
 
@@ -391,7 +392,8 @@ export class PresupuestoTabComponent implements OnInit {
     await this.incomeSources.updateIncomeSource(this.editingIncomeId, {
       name: this.editIncome.name,
       amount: this.editIncome.amount,
-      frequency: this.editIncome.frequency
+      frequency: this.editIncome.frequency,
+      ...(this.editIncome.month_end_amount != null ? { month_end_amount: this.editIncome.month_end_amount } : {})
     });
     this.cancelIncomeEdit();
     this.syncEmergencySettings();

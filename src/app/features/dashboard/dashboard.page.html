@@ -72,13 +72,15 @@
     @if (activeTab === 'presupuesto') {
       @if (paycheck.ready()) {
         <button type="button" class="paycheck-entry" (click)="goToPaycheck()">
-          <ion-icon aria-hidden="true" [name]="paycheck.closing() ? 'checkmark-circle-outline' : 'calendar-outline'"></ion-icon>
+          <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
           <span>
-            <strong>{{ incomeSources.incomeSources().length ? 'Tu quincena' : 'Arma tu primera quincena' }}</strong>
-            @if (!incomeSources.incomeSources().length) {
-              <span>Tres preguntas y sabes cuánto te queda libre.</span>
+            @if (incomeSources.incomeSources().length) {
+              <span>{{ paycheck.free() < 0 ? 'Te faltan' : 'Puedes gastar' }}</span>
+              <strong class="paycheck-amount">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</strong>
+              <span>{{ paycheck.labels().until }}</span>
             } @else {
-              <span>{{ paycheck.quincena().start | quincena }}. {{ paycheck.closing() ? 'Corte listo.' : 'Falta tu corte.' }}</span>
+              <strong>¿Cuánto puedes gastar?</strong>
+              <span>Responde tres preguntas, una sola vez.</span>
             }
           </span>
           <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
