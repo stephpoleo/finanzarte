@@ -5,24 +5,29 @@ import { ExpenseService } from './expense.service';
 import { IncomeSourceService } from './income-source.service';
 import { HouseholdService } from './household.service';
 import { DebtService } from './debt.service';
+import { SavingsGoalService } from './savings-goal.service';
+import { ShortTermGoalService } from './short-term-goal.service';
 import {
   cycleLabels,
   Expense,
   expenseInCycle,
   HouseholdTransfer,
   incomeInCycle,
+  isSavingExpense,
   mainIncome,
   monthlyToCycle,
   PayCorrection,
   PaycheckItem,
+  PaycheckSaving,
   payCycleOf,
+  pendingMonthlySaving,
   toCents,
   toDateKey
 } from '../../models';
 
 /**
- * What the user can spend until their next payday. It works by itself from what
- * is already saved. Between the couple everything is monthly, because each
+ * What is left until the next payday once the payments and the savings are set
+ * aside. It works by itself from what is already saved. Between the couple everything is monthly, because each
  * person may be paid on different days.
  */
 @Injectable({
@@ -35,6 +40,8 @@ export class PaycheckService {
   private incomeSources = inject(IncomeSourceService);
   private household = inject(HouseholdService);
   private debts = inject(DebtService);
+  private goals = inject(SavingsGoalService);
+  private shortTermGoals = inject(ShortTermGoalService);
 
   private today = signal(new Date());
   private correctionsData = signal<PayCorrection[]>([]);
@@ -50,6 +57,8 @@ export class PaycheckService {
   ready = computed(() =>
     this.recordsLoaded() && this.expenses.loaded() && this.incomeSources.loaded()
     && this.debts.loaded() && this.household.detailLoaded()
+    && this.goals.loaded() && this.shortTermGoals.loaded()
+    && (!this.household.household() || this.goals.householdLoaded())
   );
 
   correction = computed(() => this.correctionsData().find(c =>
@@ -73,8 +82,55 @@ export class PaycheckService {
   /** The user's part of everything: their expenses, their share of the couple's and their debts */
   committed = computed(() => toCents(this.sum(i => i.mine) + this.debtPayment()));
 
+  // ==================== Savings, set aside before showing what is left ====================
+
+  /** Unfinished goals, also those without a monthly amount */
+  savings = computed<PaycheckSaving[]>(() => {
+    const household = this.household.household();
+    const hasPartner = !!this.household.partner();
+    const ofCouple = household ? this.goals.householdGoals().filter(g => g.household_id === household.id) : [];
+    return [
+      ...this.goals.goals().map(goal => ({ goal, monthly: goal.monthly_target, shortTerm: false, shared: false })),
+      ...this.shortTermGoals.goals().map(goal => ({ goal, monthly: goal.monthly_contribution, shortTerm: true, shared: false })),
+      ...ofCouple.map(goal => ({ goal, monthly: goal.monthly_target, shortTerm: false, shared: hasPartner }))
+    ]
+      .filter(({ goal }) => goal.current_amount < goal.target_amount)
+      .map(({ goal, monthly, shortTerm, shared }) => {
+        const part = this.myPart(pendingMonthlySaving(goal, monthly), shared);
+        return {
+          id: goal.id,
+          name: goal.name,
+          shortTerm,
+          shared,
+          goalMonthly: monthly ?? 0,
+          monthly: part,
+          mine: monthlyToCycle(part, this.cycle())
+        };
+      })
+      .sort((a, b) => b.monthly - a.monthly);
+  });
+
+  /** Savings the user wrote down as an expense, already inside `committed` */
+  savedAsExpense = computed(() => {
+    const names = this.savings().map(s => s.name);
+    return toCents(this.sum(i => isSavingExpense(i.expense.name, names) ? i.monthly : 0));
+  });
+
+  /** What the goals ask for in this cycle */
+  savingsGoal = computed(() => {
+    const monthly = this.savings().reduce((sum, s) => sum + s.monthly, 0);
+    return toCents(monthlyToCycle(Math.max(0, monthly - this.savedAsExpense()), this.cycle()));
+  });
+
+  private afterPayments = computed(() => toCents(this.income() - this.committed()));
+
+  /** What the payments leave room for: savings never make the figure negative */
+  savingsSetAside = computed(() => Math.min(this.savingsGoal(), Math.max(0, this.afterPayments())));
+
   /** Negative when what has to be paid is more than what came in */
-  free = computed(() => toCents(this.income() - this.committed()));
+  free = computed(() => toCents(this.afterPayments() - this.savingsSetAside()));
+
+  savesSomething = computed(() => this.savedAsExpense() > 0 || this.savings().some(s => s.monthly > 0));
 
   // ==================== Between the couple, by month ====================
 
@@ -98,16 +154,19 @@ export class PaycheckService {
     return this.items().reduce((total, item) => total + part(item), 0);
   }
 
-  private toItem(expense: Expense, own: boolean, shared: boolean): PaycheckItem {
-    const part = (amount: number) => shared
+  private myPart(amount: number, shared: boolean): number {
+    return shared
       ? this.household.calculateMyShare(amount, this.incomeSources.totalIncome(), this.household.getPartnerIncome())
       : amount;
+  }
+
+  private toItem(expense: Expense, own: boolean, shared: boolean): PaycheckItem {
     return {
       expense,
       own,
       shared,
-      monthly: part(expense.amount),
-      mine: part(expenseInCycle(expense, this.cycle())),
+      monthly: this.myPart(expense.amount, shared),
+      mine: this.myPart(expenseInCycle(expense, this.cycle()), shared),
       paidByMe: !shared || own !== this.household.isPaidByPartner(expense.id)
     };
   }
@@ -123,9 +182,22 @@ export class PaycheckService {
       this.incomeSources.loadIncomeSources(),
       this.expenses.loadExpenses(),
       this.debts.loadDebts(),
-      this.household.loadHousehold(),
+      this.goals.loadGoals(),
+      this.shortTermGoals.loadGoals(),
+      this.loadHousehold(),
       this.loadRecords()
     ]);
+  }
+
+  /** The household and the couple's goals */
+  async loadHousehold(): Promise<void> {
+    await this.household.loadHousehold();
+    await this.loadHouseholdGoals();
+  }
+
+  async loadHouseholdGoals(): Promise<void> {
+    const household = this.household.household();
+    if (household) await this.goals.loadHouseholdGoals(household.id);
   }
 
   /** Corrections and transfers. RLS returns only those the user may see. */
@@ -147,6 +219,13 @@ export class PaycheckService {
   }
 
   // ==================== Save ====================
+
+  /** Changes what a goal sets aside every month. Zero stops setting aside. */
+  setMonthlySaving(saving: PaycheckSaving, amount: number): Promise<{ error: Error | null }> {
+    return saving.shortTerm
+      ? this.shortTermGoals.updateGoal(saving.id, { monthly_contribution: amount })
+      : this.goals.updateGoal(saving.id, { monthly_target: amount || null });
+  }
 
   /** Uses another amount for the current cycle only. */
   async correctIncome(amount: number): Promise<{ error: Error | null }> {

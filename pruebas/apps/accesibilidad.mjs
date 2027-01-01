@@ -173,7 +173,7 @@ try {
     await q(`insert into emergency_sofipo_allocations (user_id, sofipo_id, sofipo_name, amount, term_days, rate) values ($1, $2, 'Caja Prueba', 3000, 0, 12)`, [ana, sofipo]);
     await q(`insert into emergency_cetes_allocation (user_id, amount, term_days, rate) values ($1, 4000, 28, 9.5)`, [ana]);
     const meta = (await q(`insert into savings_goals (user_id, name, target_amount, current_amount, deadline) values ($1, 'Enganche', 50000, 9000, current_date + 400) returning id`, [ana])).rows[0].id;
-    await q(`insert into savings_goals (user_id, household_id, name, target_amount, current_amount, color) values ($1, $2, 'Viaje', 20000, 5000, '#f59e0b')`, [ana, hogar]);
+    await q(`insert into savings_goals (user_id, household_id, name, target_amount, current_amount, monthly_target, color) values ($1, $2, 'Viaje', 20000, 5000, 1000, '#f59e0b')`, [ana, hogar]);
     await q(`insert into savings_deposits (goal_id, user_id, amount, note) values ($1, $2, 9000, 'Aguinaldo')`, [meta, ana]);
     ana = { id: ana, meta, renta: g.find((e) => e.name.startsWith('Renta')).id };
     return true;
@@ -204,9 +204,9 @@ try {
   await pulsar('Seguir');
   await pulsar('Renta');
   await revisar(nueva, 'Preguntas 3');
-  await nueva.locator('app-first-steps').getByRole('button', { name: 'Ver cuánto puedo gastar' }).click();
+  await nueva.locator('app-first-steps').getByRole('button', { name: 'Ver cuánto me queda' }).click();
   await nueva.locator('.free-amount').waitFor();
-  await revisar(nueva, 'Puedes gastar');
+  await revisar(nueva, 'Disponible');
   await nueva.getByLabel('Cambiar lo que cobras').click();
   await nueva.getByRole('button', { name: 'Cambiar cómo cobro siempre' }).click();
   await revisar(nueva, 'Cambiar cada cuánto cobra');
@@ -266,6 +266,7 @@ try {
     await p.getByRole('button', { name: 'Ver por qué' }).click();
     await p.getByLabel('Cambiar cómo se paga Renta').click();
     await p.locator('app-paycheck').getByRole('button', { name: 'Falta un gasto' }).click();
+    await p.getByLabel('Cambiar cuánto apartas para Viaje').click();
   };
   await abrirQuincena();
   await revisar(p, 'Quincena con formularios');

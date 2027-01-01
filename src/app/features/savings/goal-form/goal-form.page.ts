@@ -108,17 +108,17 @@ import { SavingsGoal } from '../../../models';
 
         <!-- Has Monthly Target Toggle -->
         <ion-item>
-          <ion-label>Meta de ahorro mensual</ion-label>
-          <ion-toggle aria-label="Meta de ahorro mensual" [(ngModel)]="hasMonthlyTarget"></ion-toggle>
+          <ion-label>Apartar dinero cada mes</ion-label>
+          <ion-toggle aria-label="Apartar dinero cada mes" [(ngModel)]="hasMonthlyTarget"></ion-toggle>
         </ion-item>
 
         @if (hasMonthlyTarget) {
           <ion-item>
-            <ion-label position="stacked">Monto mensual</ion-label>
+            <ion-label position="stacked">¿Cuánto al mes?</ion-label>
             <ion-input
               type="number"
               [(ngModel)]="monthlyTarget"
-              placeholder="Ej: 5000"
+              placeholder="Ej: 1000"
               inputmode="numeric"
             ></ion-input>
           </ion-item>
@@ -181,6 +181,7 @@ export class GoalFormPage implements OnInit {
   isSaving = signal(false);
   goalId: string | null = null;
   isHouseholdGoal = false;
+  private fromPaycheck = false;
 
   minDate: string;
 
@@ -202,6 +203,9 @@ export class GoalFormPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
     this.isHouseholdGoal = this.route.snapshot.queryParamMap.get('household') === 'true';
+    // From the paycheck page, the goal is there to set money aside every month.
+    this.fromPaycheck = this.route.snapshot.queryParamMap.get('desde') === 'quincena';
+    this.hasMonthlyTarget = this.fromPaycheck;
     if (this.isHouseholdGoal && !this.household.household()) {
       await this.household.loadHousehold();
     }
@@ -287,7 +291,7 @@ export class GoalFormPage implements OnInit {
     await toast.present();
 
     if (!error) {
-      this.router.navigate(['/savings']);
+      this.router.navigate([this.fromPaycheck ? '/quincena' : '/savings']);
     }
   }
 }

@@ -1,4 +1,4 @@
-// Recorre "Puedes gastar": por semana, quincena o mes, a solas y en pareja. Uso: node quincena.mjs CARPETA_DE_LA_APP
+// Recorre "Disponible hasta tu próximo pago": por semana, quincena o mes, a solas y en pareja. Uso: node quincena.mjs CARPETA_DE_LA_APP
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,7 +57,7 @@ try {
   await paso('Al entrar por primera vez, el inicio lleva a las tres preguntas', async () =>
     (await Promise.all([sol, ana, beto].map((q) => q.registrar()))).every(Boolean) && sol.ve('¿Cada cuándo te pagan?'));
   const ingreso = async (q) => (await filas('select frequency, amount, month_end_amount, is_variable, pay_weekday from income_sources where user_id = $1', [q.id])).map((i) => Object.values(i).join(' ')).join();
-  await paso('Con las respuestas ya se ve cuánto puede gastar, sin pareja', async () => {
+  await paso('Con las respuestas ya se ve cuánto queda, sin pareja', async () => {
     await sol.boton('Cada quincena').click();
     await sol.boton('Dos montos distintos').click();
     await sol.pagina.locator('input[name=amount]').fill('12,000');
@@ -69,7 +69,7 @@ try {
       await sol.boton('Agregar gasto').click();
       await sol.pagina.locator('li', { hasText: nombre }).waitFor();
     }
-    await sol.boton('Ver cuánto puedo gastar').click();
+    await sol.boton('Ver cuánto me queda').click();
     const gastos = (await filas('select name, amount, category, pay_period from expenses where user_id = $1 order by name', [sol.id])).map((g) => Object.values(g).join(' ')).join();
     // Del 1 al 15 se vive del pago de fin de mes: 10,000 menos la mitad de 8,500
     return (await sol.libre('$5,750.00')) && (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && gastos === 'Gimnasio 500 other both,Renta 8000 rent both'
@@ -84,7 +84,7 @@ try {
     const texto = await entrada.innerText();
     await sol.foto('5-inicio');
     await entrada.click();
-    return texto.includes('Puedes gastar') && texto.includes('$5,750.00') && sol.libre('$5,750.00');
+    return texto.includes('Disponible') && !texto.includes('ahorro') && texto.includes('$5,750.00') && sol.libre('$5,750.00');
   });
   await paso('Lo que sobra al mes se llama igual en todo el inicio y en Emergencia', async () => {
     await sol.abrir('/dashboard');
@@ -127,6 +127,109 @@ try {
     await sol.boton('Volver a $10,000.00').click();
     return (await sol.libre('$9,750.00')) && (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && !(await filas('select 1 from pay_corrections')).length;
   });
+  // ---------- Ahorro primero. Hasta aquí quedan $9,750 por quincena: 10,000 menos medio gimnasio ----------
+  const metas = async () => (await filas(`select name || ' ' || coalesce(monthly_target, 0) as m from savings_goals where user_id = $1
+    union all select name || ' ' || monthly_contribution from short_term_goals where user_id = $1 order by 1`, [sol.id])).map((x) => x.m.replace(/\.00$/, '')).join();
+  const apartar = async (meta, monto) => {
+    await sol.boton('Cambiar cuánto apartas para ' + meta).click();
+    await sol.pagina.locator('input[name=saving]').fill(monto);
+    await sol.boton('Guardar').click();
+    await sol.pagina.locator('input[name=saving]').waitFor({ state: 'detached' });
+  };
+  await paso('Sin metas, invita a ahorrar; al crear una, la resta y vuelve con el número nuevo', async () => {
+    await sol.foto('6-sin-meta');
+    await sol.boton('¿Quieres ahorrar una parte?').click();
+    await sol.p.waitForURL((u) => u.pathname === '/savings/add');
+    const campo = (n) => sol.p.locator('app-goal-form ion-item', { hasText: n }).locator('input').first();
+    await campo('Nombre de la meta').fill('Viaje');
+    await campo('Monto objetivo').fill('12000');
+    await campo('¿Cuánto al mes?').fill('1000');
+    await sol.p.locator('app-goal-form ion-button.save-button').click();
+    await sol.p.waitForURL((u) => u.pathname === '/quincena');
+    return (await sol.libre('$9,250.00')) && (await sol.ve('Ya restamos $500.00 para tu ahorro')) && !(await sol.pagina.innerText()).includes('¿Quieres ahorrar')
+      && (await metas()) === 'Viaje 1000';
+  });
+  await paso('El inicio muestra lo mismo, y "Te queda al mes" aclara que es antes de ahorrar', async () => {
+    await sol.abrir('/dashboard');
+    const entrada = await sol.p.locator('.paycheck-entry').innerText();
+    const banner = await sol.p.locator('.savings-banner').innerText();
+    await sol.foto('7-inicio-con-ahorro');
+    await sol.abrir('/quincena');
+    return entrada.includes('$9,250.00') && entrada.includes('Ya restamos $500.00 para tu ahorro') && banner.includes('$13,500.00') && banner.includes('antes de ahorrar');
+  });
+  await paso('Una meta a corto plazo también cuenta, y se cambia cuánto se aparta ahí mismo', async () => {
+    await pool.query(`insert into short_term_goals (user_id, name, target_amount, current_amount, deadline, monthly_contribution) values ($1, 'Laptop', 9000, 0, '2027-09-30', 1500)`, [sol.id]);
+    await sol.abrir('/quincena');
+    if (!(await sol.libre('$8,500.00'))) return false;
+    await verPorQue(sol);
+    const detalle = await sol.ve('Apartamos $1,250.00 para tu ahorro') && /Laptop\s+\$1,500\.00 al mes\. La mitad en cada quincena\s+\$750\.00/.test(await sol.pagina.locator('.savings-list').innerText());
+    await sol.foto('8-por-que-con-ahorro');
+    await apartar('Laptop', '500');
+    return detalle && (await sol.libre('$9,000.00')) && (await metas()) === 'Laptop 500,Viaje 1000';
+  });
+  await paso('En Ahorros, cambiar la fecha de la meta ajusta lo que se aparta; lo escrito a mano se respeta', async () => {
+    const editar = async (cambios) => {
+      await sol.abrir('/dashboard');
+      await sol.p.locator('.nav-tab', { hasText: 'Ahorros' }).click();
+      await sol.p.getByLabel('Editar Laptop').click();
+      for (const [campo, valor] of cambios) await sol.p.locator('.goal-edit-form').getByLabel(campo, { exact: true }).fill(valor);
+      await sol.p.locator('.goal-edit-form').getByLabel('Guardar').click();
+      await sol.p.locator('.goal-edit-form').waitFor({ state: 'detached' });
+      return metas();
+    };
+    const porFecha = await editar([['Fecha', '2027-10-31']]); // 9,000 entre 9 meses
+    const aMano = await editar([['Fecha', '2027-09-30'], ['Apartar al mes', '500']]);
+    return porFecha === 'Laptop 1000,Viaje 1000' && aMano === 'Laptop 500,Viaje 1000';
+  });
+  await paso('Una meta cumplida ya no resta, y a una casi lista solo se le resta lo que falta', async () => {
+    await pool.query(`update short_term_goals set current_amount = 9000 where user_id = $1`, [sol.id]);
+    await pool.query(`update savings_goals set current_amount = 11800 where user_id = $1`, [sol.id]);
+    await sol.abrir('/quincena');
+    const bien = await sol.libre('$9,650.00'); // faltan 200: la mitad en cada quincena
+    await verPorQue(sol);
+    const lista = await sol.pagina.locator('.savings-list').innerText();
+    await pool.query(`update savings_goals set current_amount = 0 where user_id = $1`, [sol.id]);
+    return bien && lista.includes('Viaje') && !lista.includes('Laptop');
+  });
+  await paso('Un ahorro que ya está anotado como gasto no se resta dos veces', async () => {
+    const anotado = (await filas(`insert into expenses (user_id, name, amount, type, category) values ($1, 'Ahorro', 600, 'fixed', 'other') returning id`, [sol.id]))[0].id;
+    await sol.abrir('/quincena');
+    // Del gasto salen 300 y de la meta solo los 200 que faltan
+    const parte = (await sol.libre('$9,250.00')) && (await sol.ve('Ya restamos $200.00 para tu ahorro'));
+    await pool.query(`update expenses set name = ' viáje ', amount = 1400 where id = $1`, [anotado]);
+    await sol.abrir('/quincena');
+    const todo = await sol.libre('$9,050.00'); // el gasto cubre la meta completa
+    await verPorQue(sol);
+    const aviso = await sol.ve('Ya anotaste $1,400.00 de ahorro al mes en tus gastos');
+    await pool.query('delete from expenses where id = $1', [anotado]);
+    return parte && todo && aviso;
+  });
+  await paso('Si no alcanza, distingue entre los pagos y el ahorro', async () => {
+    const pago = (monto) => api(sol.token, 'POST', 'pay_corrections', { user_id: sol.id, frequency: 'biweekly', period_start: '2027-01-01', amount: monto });
+    await pago(450);
+    await sol.abrir('/quincena');
+    const soloAhorro = (await sol.libre('$0.00')) && (await sol.ve('Tus pagos están cubiertos. Para tu ahorro alcanzan $200.00 de $500.00.')) && !(await sol.pagina.innerText()).includes('Te faltan');
+    await sol.foto('9-no-alcanza-el-ahorro');
+    await sol.abrir('/dashboard');
+    const inicio = (await sol.p.locator('.paycheck-entry').innerText()).includes('No alcanza para todo tu ahorro');
+    await pool.query('update pay_corrections set amount = 200 where user_id = $1', [sol.id]);
+    await sol.abrir('/quincena');
+    const pagos = (await sol.libre('$50.00')) && (await sol.ve('Te faltan')) && (await sol.ve('Esta vez no alcanza para tu ahorro'));
+    await pool.query('delete from pay_corrections where user_id = $1', [sol.id]);
+    return soloAhorro && inicio && pagos;
+  });
+  await paso('Dejar de apartar vuelve al número completo y ofrece ponerle un monto', async () => {
+    await sol.abrir('/quincena');
+    await verPorQue(sol);
+    await apartar('Viaje', '0');
+    if (!(await sol.libre('$9,750.00')) || (await metas()) !== 'Laptop 500,Viaje 0') return false;
+    await sol.boton('¿Cuánto quieres ahorrar al mes?').click();
+    return sol.pagina.locator('input[name=saving]').isVisible();
+  });
+  await pool.query('delete from savings_goals where user_id = $1', [sol.id]);
+  await pool.query('delete from short_term_goals where user_id = $1', [sol.id]);
+  await sol.abrir('/quincena');
+
   const cobrar = async (frecuencia, tipo, monto, dia) => {
     await sol.boton('Cambiar lo que cobras').click();
     await sol.boton('Cambiar cómo cobro siempre').click();
@@ -175,7 +278,20 @@ try {
     return bien;
   });
   // Ana, por mes: 30,000 menos 6,600, 500 del regalo y 800 de la deuda. Beto, por quincena: 9,000 menos 4,000 de renta y 200 de luz.
-  await paso('Lo que puede gastar ya descuenta lo compartido, lo personal y las deudas', async () => (await ana.libre('$22,100.00')) && beto.libre('$4,800.00'));
+  await paso('Lo disponible ya descuenta lo compartido, lo personal y las deudas', async () => (await ana.libre('$22,100.00')) && beto.libre('$4,800.00'));
+  await paso('El ahorro en pareja se reparte como los gastos, y el personal no lo ve la pareja', async () => {
+    await pool.query(`insert into savings_goals (user_id, household_id, name, target_amount, monthly_target) values ($1, $2, 'Casa nueva', 50000, 1000)`, [ana.id, hogar]);
+    await pool.query(`insert into savings_goals (user_id, name, target_amount, monthly_target) values ($1, 'Sorpresa', 5000, 300)`, [ana.id]);
+    await ana.abrir('/quincena'); await beto.abrir('/quincena');
+    // De 1,000 a Ana le tocan 600 y a Beto 400, la mitad en cada quincena
+    const bien = (await ana.libre('$21,200.00')) && (await beto.libre('$4,600.00'));
+    await verPorQue(beto);
+    const deBeto = await beto.pagina.innerText();
+    await beto.foto('10-ahorro-en-pareja');
+    await pool.query('delete from savings_goals');
+    await ana.abrir('/quincena');
+    return bien && deBeto.includes('Casa nueva') && !deBeto.includes('Sorpresa') && ana.libre('$22,100.00');
+  });
   await paso('Cambiar quién paga un gasto voltea el saldo para los dos', async () => {
     await verPorQue(ana);
     await ana.boton('Cambiar cómo se paga Renta').click();
@@ -232,7 +348,13 @@ try {
     const bien = (await ana.ve('No pudimos cargar tus cuentas')) && !(await ana.pagina.innerText()).includes('$');
     await ana.p.unroute('**/rest/v1/shared_expenses**');
     await ana.boton('Reintentar').click();
-    return bien && ana.ve('Entre ustedes');
+    await ana.ve('Entre ustedes');
+    await ana.p.route('**/rest/v1/short_term_goals**', (r) => r.abort());
+    await ana.abrir('/quincena');
+    const sinMetas = (await ana.ve('No pudimos cargar tus cuentas')) && !(await ana.pagina.innerText()).includes('$');
+    await ana.p.unroute('**/rest/v1/short_term_goals**');
+    await ana.boton('Reintentar').click();
+    return bien && sinMetas && ana.ve('Entre ustedes');
   });
   await paso('Sin pareja, lo que estaba compartido vuelve a tocarle completo', async () => {
     await api(beto.token, 'DELETE', 'household_members?user_id=eq.' + beto.id);

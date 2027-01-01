@@ -75,11 +75,20 @@
           <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
           <span>
             @if (incomeSources.incomeSources().length) {
-              <span>{{ paycheck.free() < 0 ? 'Te faltan' : 'Puedes gastar' }}</span>
+              <span>{{ paycheck.free() < 0 ? 'Te faltan' : 'Disponible' }}</span>
               <strong class="paycheck-amount">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</strong>
               <span>{{ paycheck.labels().until }}</span>
+              @if (paycheck.free() >= 0 && paycheck.savingsGoal() > 0) {
+                <span class="paycheck-savings">
+                  @if (paycheck.savingsSetAside() < paycheck.savingsGoal()) {
+                    No alcanza para todo tu ahorro
+                  } @else {
+                    Ya restamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro
+                  }
+                </span>
+              }
             } @else {
-              <strong>¿Cuánto puedes gastar?</strong>
+              <strong>¿Llegas a tu próximo pago?</strong>
               <span>Responde tres preguntas, una sola vez.</span>
             }
           </span>

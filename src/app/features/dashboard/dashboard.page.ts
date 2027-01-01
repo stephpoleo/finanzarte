@@ -146,6 +146,8 @@ export class DashboardPage implements OnInit {
   }
 
   ionViewDidEnter(): void {
+    // The household can be new, and the couple's goals change from either phone.
+    void this.paycheck.loadHouseholdGoals();
     const tab = this.presupuesto;
     if (tab && this.totalOnLeave !== null && tab.effectivePersonalExpenses !== this.totalOnLeave && !tab.isHouseholdMode) {
       tab.syncEmergencySettings();
@@ -162,7 +164,7 @@ export class DashboardPage implements OnInit {
       this.userSettings.loadSettings(),
       this.cancellableExpenses.loadExpenses(),
       this.shortTermGoals.loadGoals(),
-      this.household.loadHousehold(),
+      this.paycheck.loadHousehold(),
       this.household.loadInvitations(),
       this.debts.loadDebts(),
       this.paycheck.loadRecords()

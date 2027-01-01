@@ -12,6 +12,10 @@ export class SavingsGoalService {
   private depositsData = signal<SavingsDeposit[]>([]);
   private householdGoalsData = signal<SavingsGoal[]>([]);
 
+  /** False until they load, and after a failed load */
+  loaded = signal(false);
+  householdLoaded = signal(false);
+
   goals = computed(() => this.goalsData());
   householdGoals = computed(() => this.householdGoalsData());
 
@@ -36,6 +40,8 @@ export class SavingsGoalService {
       this.goalsData.set([...MOCK_GOALS]);
       this.depositsData.set([...MOCK_DEPOSITS]);
       this.householdGoalsData.set([...MOCK_HOUSEHOLD_GOALS]);
+      this.loaded.set(true);
+      this.householdLoaded.set(true);
     }
   }
 
@@ -60,10 +66,12 @@ export class SavingsGoalService {
 
     if (error) {
       console.error('Error loading savings goals:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.goalsData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 
@@ -87,10 +95,12 @@ export class SavingsGoalService {
 
     if (error) {
       console.error('Error loading household goals:', error);
+      this.householdLoaded.set(false);
       return [];
     }
 
     this.householdGoalsData.set(data || []);
+    this.householdLoaded.set(true);
     return data || [];
   }
 
@@ -419,6 +429,8 @@ export class SavingsGoalService {
       this.depositsData.set([...MOCK_DEPOSITS]);
       this.householdGoalsData.set([...MOCK_HOUSEHOLD_GOALS]);
     } else {
+      this.loaded.set(false);
+      this.householdLoaded.set(false);
       this.goalsData.set([]);
       this.depositsData.set([]);
       this.householdGoalsData.set([]);

@@ -1,6 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
+import { pendingMonthlySaving } from '../../models/savings-goal.model';
 import { ShortTermGoal, SHORT_TERM_GOAL_COLORS } from '../../models/short-term-goal.model';
 import { MOCK_SHORT_TERM_GOALS } from '../../data/mock-data';
 
@@ -9,6 +10,9 @@ import { MOCK_SHORT_TERM_GOALS } from '../../data/mock-data';
 })
 export class ShortTermGoalService {
   private goalsData = signal<ShortTermGoal[]>([]);
+
+  /** False until they load, and after a failed load */
+  loaded = signal(false);
 
   goals = computed(() => this.goalsData());
 
@@ -25,7 +29,7 @@ export class ShortTermGoalService {
   );
 
   totalMonthlyContribution = computed(() =>
-    this.goalsData().reduce((sum, g) => sum + g.monthly_contribution, 0)
+    this.goalsData().reduce((sum, g) => sum + pendingMonthlySaving(g, g.monthly_contribution), 0)
   );
 
   overallProgress = computed(() => {
@@ -39,6 +43,7 @@ export class ShortTermGoalService {
   ) {
     if (this.env.isDevMode) {
       this.goalsData.set([...MOCK_SHORT_TERM_GOALS]);
+      this.loaded.set(true);
     }
   }
 
@@ -62,10 +67,12 @@ export class ShortTermGoalService {
 
     if (error) {
       console.error('Error loading short-term goals:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.goalsData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 
@@ -251,6 +258,7 @@ export class ShortTermGoalService {
     if (this.env.isDevMode) {
       this.goalsData.set([...MOCK_SHORT_TERM_GOALS]);
     } else {
+      this.loaded.set(false);
       this.goalsData.set([]);
     }
   }

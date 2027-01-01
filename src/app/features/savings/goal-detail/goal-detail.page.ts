@@ -105,7 +105,7 @@ import { ProgressRingComponent } from '../../../shared/components/progress-ring/
             @if (g.monthly_target) {
               <div class="info-row">
                 <ion-icon aria-hidden="true" name="trending-up-outline"></ion-icon>
-                <span>Meta mensual: {{ g.monthly_target | currencyMxn }}</span>
+                <span>Apartas al mes: {{ g.monthly_target | currencyMxn }}</span>
               </div>
             }
           </div>

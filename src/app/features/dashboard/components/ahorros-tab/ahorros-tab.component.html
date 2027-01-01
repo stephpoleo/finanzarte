@@ -71,7 +71,7 @@
 
     <div class="hero-grid">
       <div class="hero-box">
-        <span class="box-label">Ingreso Pasivo Mensual</span>
+        <span class="box-label">Ingreso Pasivo Apartas al mes</span>
         <span class="box-value">{{ ltMonthlyPassiveIncome | currencyMxn }}</span>
         <span class="box-hint">Emergencia + Inversiones</span>
       </div>
@@ -178,6 +178,12 @@
                          [min]="getMinDeadline()" [max]="getMaxDeadline()"/>
                 </div>
               </div>
+              <div class="form-row">
+                <div class="form-field compact">
+                  <label>Apartar al mes</label>
+                  <input aria-label="Apartar al mes" appAmountInput [(ngModel)]="editShortTermGoal.monthly_contribution"/>
+                </div>
+              </div>
               <div class="form-btns-inline">
                 <button class="btn-save" aria-label="Guardar" (click)="saveShortTermEdit()">
                   <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
@@ -242,7 +248,7 @@
           <span class="summary-value">{{ shortTermGoalSvc.totalTargeted() | currencyMxn }}</span>
         </div>
         <div class="summary-row highlight">
-          <span>Aporte mensual necesario</span>
+          <span>Apartas al mes</span>
           <span class="summary-value">{{ shortTermGoalSvc.totalMonthlyContribution() | currencyMxn }}</span>
         </div>
       </div>

@@ -6,7 +6,7 @@
       </button>
       <div>
         <h1>{{ paycheck.ready() && !firstSteps() ? paycheck.labels().title : 'Tu dinero' }}</h1>
-        <p>Lo que puedes gastar sin que te falte</p>
+        <p>Lo que queda después de tus pagos y tu ahorro</p>
       </div>
     </div>
   </ion-toolbar>
@@ -35,14 +35,21 @@
         } @else {
           <div class="card-head">
             <span class="card-icon"><ion-icon aria-hidden="true" name="wallet-outline"></ion-icon></span>
-            <h2 id="free-title">{{ paycheck.free() < 0 ? 'Te faltan' : 'Puedes gastar' }}</h2>
+            <h2 id="free-title">{{ paycheck.free() < 0 ? 'Te faltan' : 'Disponible' }}</h2>
           </div>
           <p class="card-amount free-amount" aria-live="polite">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</p>
           <p class="until">{{ paycheck.labels().until }}</p>
           @if (paycheck.free() < 0) {
-            <p class="card-note">Tus pagos son más de lo que cobras en estos días.</p>
-          } @else if (!paycheck.committed()) {
-            <p class="card-note">Aún no anotas gastos, así que es todo lo que cobras. Agrega los más grandes en "Ver por qué".</p>
+            <p class="card-note">Tus pagos son más de lo que cobras en estos días.{{ paycheck.savingsGoal() > 0 ? ' Esta vez no alcanza para tu ahorro.' : '' }}</p>
+          } @else {
+            @if (paycheck.savingsSetAside() < paycheck.savingsGoal()) {
+              <p class="card-note savings-note">Tus pagos están cubiertos. Para tu ahorro alcanzan {{ paycheck.savingsSetAside() | currencyMxn }} de {{ paycheck.savingsGoal() | currencyMxn }}.</p>
+            } @else if (paycheck.savingsGoal() > 0) {
+              <p class="card-note savings-note">Ya restamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro.</p>
+            }
+            @if (!paycheck.committed()) {
+              <p class="card-note">Aún no anotas gastos. Agrega los más grandes en "Ver por qué".</p>
+            }
           }
 
           <div class="income-line">
@@ -108,6 +115,47 @@
               } @else {
                 <button type="button" class="secondary-btn" (click)="addingExpense.set(true)">Falta un gasto</button>
               }
+
+              @if (paycheck.savings().length) {
+                <p class="why-title">Apartamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro</p>
+                <p class="card-note">La app no mueve tu dinero: guárdalo en cuanto cobres.</p>
+                @if (paycheck.savedAsExpense() > 0) {
+                  <p class="card-note">Ya anotaste {{ paycheck.savedAsExpense() | currencyMxn }} de ahorro al mes en tus gastos. No lo restamos dos veces.</p>
+                }
+                <ul class="savings-list">
+                  @for (goal of paycheck.savings(); track goal.id) {
+                    <li>
+                      <div class="item-main">
+                        <div class="item-info">
+                          <span class="item-name">{{ goal.name }}</span>
+                          @if (goal.shared) {
+                            <span class="item-detail">En pareja, {{ goal.goalMonthly | currencyMxn }} al mes entre los dos.</span>
+                          }
+                          <span class="item-detail">
+                            @if (goal.monthly > 0) {
+                              {{ goal.shared ? 'Tu parte: ' : '' }}{{ goal.monthly | currencyMxn }} al mes. {{ partLabel() }}
+                            } @else {
+                              Aún sin monto al mes
+                            }
+                          </span>
+                        </div>
+                        <span class="item-amount">{{ goal.mine | currencyMxn }}</span>
+                        <button type="button" class="row-action" [attr.aria-expanded]="editingSavingId() === goal.id"
+                          [attr.aria-label]="'Cambiar cuánto apartas para ' + goal.name" (click)="toggleSaving(goal)">{{ editingSavingId() === goal.id ? 'Cerrar' : 'Cambiar' }}</button>
+                      </div>
+                      @if (editingSavingId() === goal.id) {
+                        <form class="item-edit" (ngSubmit)="saveSaving(goal)">
+                          <label class="field">
+                            <span>{{ goal.shared ? '¿Cuánto apartan al mes entre los dos?' : '¿Cuánto apartas al mes?' }}</span>
+                            <input appAmountInput name="saving" [(ngModel)]="typedSaving" />
+                          </label>
+                          <button type="submit" class="primary-btn" [disabled]="saving()">Guardar</button>
+                        </form>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
             </div>
           }
         }
@@ -157,6 +205,17 @@
             <button type="button" class="text-btn" [disabled]="saving()" (click)="undoPassed()">Deshacer "Ya le pasé"</button>
           }
         </section>
+      }
+
+      @if (!paycheck.savesSomething() && paycheck.free() > 0) {
+        <button type="button" class="page-link invite start-saving" (click)="startSaving()">
+          @if (paycheck.savings().length) {
+            <span>¿Cuánto quieres ahorrar al mes?<span>Ponle un monto a tu meta y lo restamos primero.</span></span>
+          } @else {
+            <span>¿Quieres ahorrar una parte?<span>Crea una meta y la restamos primero. Es opcional.</span></span>
+          }
+          <ion-icon aria-hidden="true" name="leaf-outline"></ion-icon>
+        </button>
       }
 
       @if (!household.partner()) {

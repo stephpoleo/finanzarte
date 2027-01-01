@@ -387,6 +387,15 @@ export class AhorrosTabComponent implements OnInit {
   async saveShortTermEdit(): Promise<void> {
     if (!this.editingShortTermId || !this.editShortTermGoal.name || !this.editShortTermGoal.target_amount) return;
 
+    // A new date or target needs another monthly amount, unless the person wrote one.
+    const before = this.shortTermGoalSvc.goals().find(g => g.id === this.editingShortTermId);
+    const edited = this.editShortTermGoal;
+    if (before && edited.monthly_contribution === before.monthly_contribution
+      && (edited.target_amount !== before.target_amount || edited.deadline !== before.deadline)) {
+      edited.monthly_contribution = this.shortTermGoalSvc.calculateSuggestedMonthlyContribution(
+        edited.target_amount, edited.current_amount, edited.deadline);
+    }
+
     await this.shortTermGoalSvc.updateGoal(this.editingShortTermId, {
       name: this.editShortTermGoal.name,
       target_amount: this.editShortTermGoal.target_amount,
