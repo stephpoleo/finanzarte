@@ -549,7 +549,7 @@
               <label>Categoría</label>
               <select aria-label="Categoría" [(ngModel)]="newCancellable.category">
                 @for (cat of cancellableCategories; track cat.value) {
-                  <option [value]="cat.value">{{ cat.icon }} {{ cat.label }}</option>
+                  <option [value]="cat.value">{{ cat.label }}</option>
                 }
               </select>
             </div>
