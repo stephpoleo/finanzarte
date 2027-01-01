@@ -38,6 +38,9 @@ export class HouseholdService {
   private partnerIncomeSources = signal<IncomeSource[]>([]);
   private partnerIncomeTotal = signal<number>(0);
 
+  /** Whether the absence of a household is confirmed, still unknown, or failed to load */
+  loadStatus = signal<'loading' | 'ready' | 'error'>('loading');
+
   // View mode toggle
   viewMode = signal<HouseholdViewMode>('personal');
 
@@ -82,6 +85,7 @@ export class HouseholdService {
     private env: EnvironmentService
   ) {
     if (this.env.isDevMode) {
+      this.loadStatus.set('ready');
       this.householdData.set(MOCK_HOUSEHOLD);
       this.membersData.set([...MOCK_HOUSEHOLD_MEMBERS]);
       this.sharedExpenseIds.set(new Set(MOCK_HOUSEHOLD_SHARED_EXPENSES.map(se => se.expense_id)));
@@ -99,49 +103,54 @@ export class HouseholdService {
     if (access.mode === 'dev') return;
     if (access.mode === 'error') return;
 
+    if (!this.householdData()) this.loadStatus.set('loading');
+
     // Load household membership
-    const { data: memberData } = await this.supabase.client
+    const { data: memberData, error: memberError } = await this.supabase.client
       .from('household_members')
       .select('*, households(*)')
       .eq('user_id', access.userId)
-      .single();
+      .maybeSingle();
 
     if (!memberData) {
       this.householdData.set(null);
       this.membersData.set([]);
+      this.loadStatus.set(memberError ? 'error' : 'ready');
       return;
     }
 
     const household = (memberData as any).households as Household;
     this.householdData.set(household);
+    this.loadStatus.set('ready');
 
-    // Load all members
-    const { data: members } = await this.supabase.client
-      .from('household_members')
-      .select('*')
-      .eq('household_id', household.id);
+    // Names come from the summary: RLS only lets users read their own profile.
+    const [{ data: members }, { data: summaryData }] = await Promise.all([
+      this.supabase.client
+        .from('household_members')
+        .select('*')
+        .eq('household_id', household.id),
+      this.supabase.client
+        .rpc('get_household_income_summary', { p_household_id: household.id })
+    ]);
+    const summary = summaryData as HouseholdIncomeSummary[] | null;
 
     if (members) {
-      // Fetch profile names for each member
-      const memberIds = members.map((m: any) => m.user_id);
-      const { data: profiles } = await this.supabase.client
-        .from('profiles')
-        .select('id, full_name')
-        .in('id', memberIds);
-
-      const profileMap = new Map((profiles || []).map((p: any) => [p.id, p.full_name]));
-
+      const names = new Map((summary || []).map(s => [s.user_id, s.full_name]));
       this.membersData.set(members.map((m: any) => ({
         ...m,
-        full_name: profileMap.get(m.user_id) || 'Sin nombre'
+        full_name: names.get(m.user_id)
       })));
+    }
+
+    if (summary) {
+      const partnerSummary = summary.find(s => s.user_id !== access.userId);
+      this.partnerIncomeTotal.set(partnerSummary?.total_income || 0);
     }
 
     // Load shared expenses
     await this.loadSharedExpenses(household.id);
 
     // Load partner income and expenses detail
-    await this.loadPartnerIncome(household.id, access.userId);
     await this.loadPartnerDetail(access.userId);
   }
 
@@ -172,20 +181,6 @@ export class HouseholdService {
           partnerExpenses.map((pe: any) => pe.expenses).filter(Boolean)
         );
       }
-    }
-  }
-
-  private async loadPartnerIncome(householdId: string, myUserId: string): Promise<void> {
-    const access = this.env.checkAccess();
-    if (access.mode !== 'prod') return;
-
-    const { data } = await this.supabase.client
-      .rpc('get_household_income_summary', { p_household_id: householdId });
-
-    if (data) {
-      const partnerSummary = (data as HouseholdIncomeSummary[])
-        .find(d => d.user_id !== myUserId);
-      this.partnerIncomeTotal.set(partnerSummary?.total_income || 0);
     }
   }
 
@@ -233,7 +228,8 @@ export class HouseholdService {
 
     console.log('[Household] loadInvitations for', email, '- data:', data, '- error:', error);
 
-    if (data && data.length > 0) {
+    // An empty result also counts: it clears invitations that were cancelled.
+    if (data) {
       this.invitationsData.set(data.map((inv: any) => ({
         ...inv,
         household_name: 'Hogar',
@@ -626,6 +622,7 @@ export class HouseholdService {
       this.partnerIncomeSources.set([...MOCK_PARTNER_INCOME_SOURCES]);
       this.partnerIncomeTotal.set(MOCK_PARTNER_INCOME_TOTAL);
     } else {
+      this.loadStatus.set('loading');
       this.householdData.set(null);
       this.membersData.set([]);
       this.invitationsData.set([]);

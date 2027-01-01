@@ -52,6 +52,17 @@
   </ion-refresher>
 
   <div class="app-container">
+    @if (showInvitationNotice) {
+      <div class="invitation-notice" role="status">
+        <ion-icon name="mail-outline" aria-hidden="true"></ion-icon>
+        <div class="invitation-notice-text">
+          <strong>Tu pareja te invitó a su hogar</strong>
+          <span>Responde la invitación en Ajustes.</span>
+        </div>
+        <button type="button" (click)="goToSettings()">Ir a Ajustes</button>
+      </div>
+    }
+
     @if (activeTab === 'presupuesto') {
       <app-presupuesto-tab
         (navigateToEmergencia)="navigateToTab('emergencia')"

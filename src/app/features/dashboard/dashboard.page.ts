@@ -24,7 +24,8 @@ import {
   homeOutline,
   personOutline,
   peopleOutline,
-  flameOutline
+  flameOutline,
+  mailOutline
 } from 'ionicons/icons';
 
 import { ProfileService } from '../../core/services/profile.service';
@@ -99,7 +100,8 @@ export class DashboardPage implements OnInit {
       homeOutline,
       personOutline,
       peopleOutline,
-      flameOutline
+      flameOutline,
+      mailOutline
     });
   }
 
@@ -118,6 +120,7 @@ export class DashboardPage implements OnInit {
       this.cancellableExpenses.loadExpenses(),
       this.shortTermGoals.loadGoals(),
       this.household.loadHousehold(),
+      this.household.loadInvitations(),
       this.debts.loadDebts()
     ]);
   }
@@ -151,6 +154,13 @@ export class DashboardPage implements OnInit {
       if (monthsCovered < m.months) return m.recommendedPercentage;
     }
     return 0; // Final milestone reached
+  }
+
+  /** Settings only offers to accept an invitation to users without a household. */
+  get showInvitationNotice(): boolean {
+    return this.household.loadStatus() === 'ready'
+      && !this.household.isInHousehold()
+      && this.household.pendingInvitations().length > 0;
   }
 
   goToSettings(): void {

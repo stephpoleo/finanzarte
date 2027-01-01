@@ -120,7 +120,14 @@ import { ExpenseSplitMode } from '../../models/household.model';
             <h3>Hogar</h3>
           </div>
 
-          @if (!household.isInHousehold()) {
+          @if (!household.isInHousehold() && household.loadStatus() === 'loading') {
+            <p class="household-desc">Cargando tu hogar…</p>
+          } @else if (!household.isInHousehold() && household.loadStatus() === 'error') {
+            <p class="household-desc">No pudimos cargar tu hogar. Revisa tu conexión.</p>
+            <ion-button expand="block" fill="outline" (click)="household.loadHousehold()">
+              Reintentar
+            </ion-button>
+          } @else if (!household.isInHousehold()) {
             <!-- No household yet -->
             <div class="household-empty">
               <p class="household-desc">Vincula tu cuenta con tu pareja para ver ingresos combinados y distribuir gastos compartidos.</p>
@@ -475,11 +482,18 @@ export class SettingsPage implements OnInit {
   }
 
   async ngOnInit(): Promise<void> {
+    await Promise.all([
+      this.loadProfile(),
+      this.household.loadHousehold(),
+      this.household.loadInvitations()
+    ]);
+  }
+
+  private async loadProfile(): Promise<void> {
     const profileData = await this.profile.loadProfile();
     if (profileData?.full_name) {
       this.fullName = profileData.full_name;
     }
-    await this.household.loadInvitations();
   }
 
   async updateProfile(): Promise<void> {
