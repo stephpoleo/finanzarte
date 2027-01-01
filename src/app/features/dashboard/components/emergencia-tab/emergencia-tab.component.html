@@ -2,10 +2,10 @@
   <!-- Sub-tabs -->
   <div class="sub-tabs">
     <button class="sub-tab" [class.active]="emergencySubTab === 'savings'" (click)="emergencySubTab = 'savings'">
-      <ion-icon name="shield-checkmark-outline"></ion-icon> Ahorros
+      <ion-icon aria-hidden="true" name="shield-checkmark-outline"></ion-icon> Ahorros
     </button>
     <button class="sub-tab" [class.active]="emergencySubTab === 'planb'" (click)="emergencySubTab = 'planb'">
-      <ion-icon name="alert-outline"></ion-icon> Plan B
+      <ion-icon aria-hidden="true" name="alert-outline"></ion-icon> Plan B
     </button>
   </div>
 
@@ -13,7 +13,7 @@
     <!-- Emergency Fund Hero Card -->
     <div class="emergency-card">
       <div class="emergency-header">
-        <div class="emergency-icon"><ion-icon name="shield-checkmark-outline"></ion-icon></div>
+        <div class="emergency-icon"><ion-icon aria-hidden="true" name="shield-checkmark-outline"></ion-icon></div>
         <div>
           <h3>Fondo de Emergencia</h3>
           <p>Tu colchón financiero para imprevistos</p>
@@ -27,26 +27,26 @@
             <span class="stat-value-derived">{{ emergencyCurrentSavings | currencyMxn:false }}</span>
           </div>
           <span class="stat-derived-hint">
-            <ion-icon name="calculator-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="calculator-outline"></ion-icon>
             Calculado automáticamente desde tu desglose
           </span>
         } @else {
           <div class="stat-input-row">
             <span class="currency-prefix">$</span>
-            <input appAmountInput class="stat-input" [(ngModel)]="emergencyCurrentSavings" placeholder="0"/>
+            <input appAmountInput class="stat-input" aria-label="Ahorro actual" [(ngModel)]="emergencyCurrentSavings" placeholder="0"/>
           </div>
         }
         @if (getCurrentMilestone()) {
           <span class="stat-hint">
-            <ion-icon name="checkmark-circle"></ion-icon>
+            <ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon>
             {{ getCurrentMilestone()?.emoji }} {{ getCurrentMilestone()?.label }} alcanzado
           </span>
         }
       </div>
       <div class="emergency-rec">
         <span class="rec-label">Recomendación para ahorro</span>
-        <span class="rec-pct">{{ emergencyRecommendedPct }}% de tu disponible</span>
-        <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}/mes</span>
+        <span class="rec-pct">{{ emergencyRecommendedPct }}% de lo que te queda{{ paycheck.monthlySaving() > 0 ? ' después de tus metas' : '' }}</span>
+        <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}<wbr>/mes</span>
       </div>
     </div>
 
@@ -62,16 +62,20 @@
     <!-- Milestones Card -->
     <div class="card">
       <h3 class="card-title">Metas de Emergencia</h3>
-      <p class="card-subtitle">Basado en tus {{ emergencyBaseLabel }} mensuales de {{ emergencyBase | currencyMxn }}</p>
+      @if (emergencyBase > 0) {
+        <p class="card-subtitle">Basado en tus {{ emergencyBaseLabel }} mensuales de {{ emergencyBase | currencyMxn }}</p>
+      } @else {
+        <p class="card-subtitle">Anota tus {{ emergencyBaseLabel }} en Presupuesto para calcular tus metas.</p>
+      }
       <div class="milestones">
         @for (milestone of emergencyMilestones; track milestone.label) {
           <div class="milestone" [class.done]="isMilestoneDone(milestone)" [class.current]="getNextMilestone()?.label === milestone.label">
             <div class="milestone-hdr">
               <div class="milestone-left">
                 @if (isMilestoneDone(milestone)) {
-                  <ion-icon name="checkmark-circle" class="check"></ion-icon>
+                  <ion-icon aria-hidden="true" name="checkmark-circle" class="check"></ion-icon>
                 } @else {
-                  <ion-icon name="ellipse-outline" class="circle"></ion-icon>
+                  <ion-icon aria-hidden="true" name="ellipse-outline" class="circle"></ion-icon>
                 }
                 <div>
                   <span class="milestone-label">{{ milestone.emoji }} {{ milestone.label }}</span>
@@ -92,7 +96,7 @@
     <div class="card allocation-card">
       <div class="card-header-row">
         <div class="card-header-left">
-          <ion-icon name="shield-outline" class="icon-cyan"></ion-icon>
+          <ion-icon aria-hidden="true" name="shield-outline" class="icon-cyan"></ion-icon>
           <h3 class="card-title">Dónde Guardar tu Fondo</h3>
         </div>
         <div class="mode-toggle">
@@ -160,7 +164,7 @@
           @if (hasUnallocated) {
             <div class="summary-row unallocated">
               <span class="summary-label">
-                <ion-icon name="warning-outline"></ion-icon>
+                <ion-icon aria-hidden="true" name="warning-outline"></ion-icon>
                 Sin asignar
               </span>
               <span class="summary-value">{{ unallocatedAmount | currencyMxn }}</span>
@@ -176,7 +180,7 @@
 
         @if (exceedsTaxExemptLimit) {
           <div class="tax-warning">
-            <ion-icon name="alert-circle-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="alert-circle-outline"></ion-icon>
             <span>Las SOFIPOs están exentas de ISR hasta {{ taxExemptLimit | currencyMxn }}. El excedente ({{ sofipoExcessAmount | currencyMxn }}) podría ir mejor en CETES.</span>
           </div>
         }
@@ -191,8 +195,8 @@
             <span class="section-icon">🏦</span>
             <h3 class="card-title">SOFIPOs</h3>
           </div>
-          <button class="add-btn" (click)="openSofipoForm()" [disabled]="availableSofipos.length === 0">
-            <ion-icon name="add-outline"></ion-icon>
+          <button class="add-btn" aria-label="Agregar SOFIPO" (click)="openSofipoForm()" [disabled]="availableSofipos.length === 0">
+            <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
           </button>
         </div>
 
@@ -200,7 +204,7 @@
           <div class="allocation-form">
             <div class="form-field">
               <label>SOFIPO</label>
-              <select [(ngModel)]="sofipoForm.sofipo_id" (ngModelChange)="onSofipoSelect($event)">
+              <select aria-label="SOFIPO" [(ngModel)]="sofipoForm.sofipo_id" (ngModelChange)="onSofipoSelect($event)">
                 @for (sofipo of availableSofipos; track sofipo.id) {
                   <option [ngValue]="sofipo.id">{{ sofipo.nombre }}</option>
                 }
@@ -209,11 +213,11 @@
             <div class="form-grid-2">
               <div class="form-field">
                 <label>Monto</label>
-                <input appAmountInput [(ngModel)]="sofipoForm.amount" placeholder="0.00"/>
+                <input aria-label="Monto" appAmountInput [(ngModel)]="sofipoForm.amount" placeholder="0.00"/>
               </div>
               <div class="form-field">
                 <label>Plazo</label>
-                <select [(ngModel)]="sofipoForm.term_days" (ngModelChange)="onSofipoTermChange($event)">
+                <select aria-label="Plazo" [(ngModel)]="sofipoForm.term_days" (ngModelChange)="onSofipoTermChange($event)">
                   @for (term of sofipoTermOptions; track term.value) {
                     <option [ngValue]="term.value">{{ term.label }}</option>
                   }
@@ -223,7 +227,7 @@
             <div class="form-field">
               <label>Tasa anual</label>
               <div class="rate-input">
-                <input type="number" [(ngModel)]="sofipoForm.rate" step="0.01"/>
+                <input aria-label="Tasa anual" type="number" [(ngModel)]="sofipoForm.rate" step="0.01"/>
                 <span class="rate-suffix">%</span>
               </div>
             </div>
@@ -246,12 +250,12 @@
                   <span class="allocation-meta">{{ getTermLabel(alloc.term_days) }} · {{ alloc.rate | number:'1.2-2' }}%</span>
                   <span class="allocation-amount">{{ alloc.amount | currencyMxn }}</span>
                 </div>
-                <div class="allocation-actions">
-                  <button class="action-btn edit" (click)="openSofipoForm(alloc)">
-                    <ion-icon name="create-outline"></ion-icon>
+                <div class="row-actions">
+                  <button type="button" class="row-action" (click)="openSofipoForm(alloc)" [attr.aria-label]="'Editar ' + alloc.sofipo_name">
+                    <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                   </button>
-                  <button class="action-btn delete" (click)="deleteSofipoAllocation(alloc.id)">
-                    <ion-icon name="trash-outline"></ion-icon>
+                  <button type="button" class="row-action danger" (click)="deleteSofipoAllocation(alloc)" [attr.aria-label]="'Borrar ' + alloc.sofipo_name">
+                    <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                   </button>
                 </div>
               </div>
@@ -270,8 +274,8 @@
             <h3 class="card-title">CETES</h3>
           </div>
           @if (!allocationService.cetesAllocation()) {
-            <button class="add-btn" (click)="openCetesForm()">
-              <ion-icon name="add-outline"></ion-icon>
+            <button class="add-btn" aria-label="Agregar CETES" (click)="openCetesForm()">
+              <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
             </button>
           }
         </div>
@@ -281,11 +285,11 @@
             <div class="form-grid-2">
               <div class="form-field">
                 <label>Monto</label>
-                <input appAmountInput [(ngModel)]="cetesForm.amount" placeholder="0.00"/>
+                <input aria-label="Monto" appAmountInput [(ngModel)]="cetesForm.amount" placeholder="0.00"/>
               </div>
               <div class="form-field">
                 <label>Plazo</label>
-                <select [(ngModel)]="cetesForm.term_days" (ngModelChange)="onCetesTermChange($event)">
+                <select aria-label="Plazo" [(ngModel)]="cetesForm.term_days" (ngModelChange)="onCetesTermChange($event)">
                   @for (term of cetesTermOptions; track term.value) {
                     <option [ngValue]="term.value">{{ term.label }}</option>
                   }
@@ -295,7 +299,7 @@
             <div class="form-field">
               <label>Tasa anual</label>
               <div class="rate-input">
-                <input type="number" [(ngModel)]="cetesForm.rate" step="0.01"/>
+                <input aria-label="Tasa anual" type="number" [(ngModel)]="cetesForm.rate" step="0.01"/>
                 <span class="rate-suffix">%</span>
               </div>
             </div>
@@ -317,12 +321,12 @@
                 <span class="allocation-meta">{{ cetes.rate | number:'1.2-2' }}% anual</span>
                 <span class="allocation-amount">{{ cetes.amount | currencyMxn }}</span>
               </div>
-              <div class="allocation-actions">
-                <button class="action-btn edit" (click)="openCetesForm()">
-                  <ion-icon name="create-outline"></ion-icon>
+              <div class="row-actions">
+                <button type="button" class="row-action" (click)="openCetesForm()" aria-label="Editar CETES">
+                  <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                 </button>
-                <button class="action-btn delete" (click)="deleteCetesAllocation()">
-                  <ion-icon name="trash-outline"></ion-icon>
+                <button type="button" class="row-action danger" (click)="deleteCetesAllocation()" aria-label="Borrar CETES">
+                  <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                 </button>
               </div>
             </div>
@@ -340,12 +344,12 @@
             <h3 class="card-title">Efectivo Físico</h3>
           </div>
           @if (cashAmount === 0) {
-            <button class="add-btn" (click)="enableCash()">
-              <ion-icon name="add-outline"></ion-icon>
+            <button class="add-btn" aria-label="Agregar efectivo físico" (click)="enableCash()">
+              <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
             </button>
           } @else {
-            <button class="add-btn delete" (click)="disableCash()" title="Quitar efectivo">
-              <ion-icon name="trash-outline"></ion-icon>
+            <button class="add-btn delete" (click)="disableCash()" aria-label="Borrar efectivo físico">
+              <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
             </button>
           }
         </div>
@@ -360,6 +364,7 @@
           <div class="cash-input-row">
             <span class="currency-prefix">$</span>
             <input
+              aria-label="Efectivo físico"
               appAmountInput
               class="cash-input"
               [ngModel]="cashAmount"
@@ -373,17 +378,17 @@
 
           @if (cashZone === 'ideal') {
             <div class="cash-zone ideal">
-              <ion-icon name="checkmark-circle"></ion-icon>
+              <ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon>
               <span>En el rango sugerido. Cubres una semana sin sistemas digitales sin exponerte a inflación o robo en exceso.</span>
             </div>
           } @else if (cashZone === 'low') {
             <div class="cash-zone low">
-              <ion-icon name="alert-circle-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="alert-circle-outline"></ion-icon>
               <span>Quizá no alcance para una emergencia de varios días. Revisa que cubra al menos comida + transporte + emergencias para tu hogar.</span>
             </div>
           } @else if (cashZone === 'high') {
             <div class="cash-zone high">
-              <ion-icon name="warning-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="warning-outline"></ion-icon>
               <span>
                 Cantidad alta. La inflación (~4.5% anual) te haría perder
                 <strong>{{ cashInflationLossYearly | currencyMxn }}</strong> por año.
@@ -392,7 +397,7 @@
             </div>
           } @else if (cashZone === 'too-high') {
             <div class="cash-zone too-high">
-              <ion-icon name="warning-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="warning-outline"></ion-icon>
               <span>
                 Estás <strong>{{ cashExcessOverRecommended | currencyMxn }}</strong> arriba del sugerido.
                 A 4.5% de inflación eso son <strong>{{ cashInflationLossYearly | currencyMxn }}</strong> de
@@ -402,7 +407,7 @@
           }
 
           <p class="cash-disclaimer">
-            <ion-icon name="information-circle-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="information-circle-outline"></ion-icon>
             El efectivo no genera rendimiento y se deprecia con la inflación.
             Mantén solo lo necesario para emergencias donde los sistemas digitales fallen.
           </p>
@@ -412,7 +417,7 @@
 
     <!-- SOFIPOs Carousel -->
     <div class="card sofipos-card">
-      <h3 class="card-title">SOFIPOs Populares</h3>
+      <h3 class="card-title">SOFIPOs y bancos populares</h3>
       @if (ratesLoading) {
         <div class="loading-indicator">Cargando tasas...</div>
       } @else {
@@ -428,6 +433,7 @@
                 <span class="rate-period">GAT Nominal</span>
               </div>
               <span class="sofipo-term">Flexible</span>
+              <span class="sofipo-protection">{{ protectionLabel(sofipo.nombre) }}</span>
             </div>
           }
         </div>
@@ -437,12 +443,14 @@
           </span>
         </div>
       }
-      <div class="instrument-footer">
-        <span class="ipab-badge">
-          <ion-icon name="shield-checkmark-outline"></ion-icon>
-          Protegido por IPAB
+      <p class="protection-note">
+        <ion-icon aria-hidden="true" name="information-circle-outline"></ion-icon>
+        <span>
+          El seguro cambia según la institución. En bancos, el IPAB cubre hasta 400,000 UDIS;
+          en sofipos, el Fondo de Protección cubre hasta 25,000 UDIS. Es por persona y por
+          institución (la UDI sube con la inflación). Confírmalo antes de depositar.
         </span>
-      </div>
+      </p>
     </div>
 
     <!-- CETES Info -->
@@ -455,21 +463,21 @@
         </div>
         <div class="cetes-details">
           <div class="detail-item">
-            <ion-icon name="checkmark-circle"></ion-icon>
+            <ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon>
             <span>Respaldados por el gobierno federal</span>
           </div>
           <div class="detail-item">
-            <ion-icon name="checkmark-circle"></ion-icon>
+            <ion-icon aria-hidden="true" name="checkmark-circle"></ion-icon>
             <span>Inversión desde $100 MXN</span>
           </div>
           <div class="detail-item">
-            <ion-icon name="alert-circle-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="alert-circle-outline"></ion-icon>
             <span>Rendimientos sujetos a ISR</span>
           </div>
         </div>
         <div class="cetes-footer">
           <a href="https://cetesdirecto.com" target="_blank" rel="noopener noreferrer" class="cetes-link">
-            <ion-icon name="open-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="open-outline"></ion-icon>
             Abrir cuenta en CetesDirecto
           </a>
         </div>
@@ -478,9 +486,9 @@
 
     <!-- Tips (Collapsible) -->
     <div class="card tips collapsible" [class.expanded]="emergencyTipsExpanded">
-      <div class="tips-header" (click)="toggleEmergencyTips()">
+      <div class="tips-header" role="button" tabindex="0" (click)="toggleEmergencyTips()" (keydown.enter)="toggleEmergencyTips()">
         <h3>💡 Tips para tu Fondo de Emergencia</h3>
-        <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
+        <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
       </div>
       @if (emergencyTipsExpanded) {
         <ul>
@@ -498,7 +506,7 @@
     <!-- Plan B Hero Card -->
     <div class="emergency-card planb">
       <div class="emergency-header">
-        <div class="emergency-icon"><ion-icon name="alert-outline"></ion-icon></div>
+        <div class="emergency-icon"><ion-icon aria-hidden="true" name="alert-outline"></ion-icon></div>
         <div>
           <h3>Plan B de Emergencia</h3>
           <p>Gastos que puedes cancelar en una crisis</p>
@@ -508,7 +516,7 @@
         <span class="stat-label">Ahorro Mensual Potencial</span>
         <span class="stat-value">{{ planBTotalSavings | currencyMxn }}</span>
         <span class="stat-hint">
-          <ion-icon name="information-circle-outline"></ion-icon>
+          <ion-icon aria-hidden="true" name="information-circle-outline"></ion-icon>
           Extiende tu cobertura {{ planBAdditionalMonths | number:'1.1-1' }} meses adicionales
         </span>
       </div>
@@ -528,8 +536,8 @@
     <div class="card">
       <div class="card-header-row">
         <h3 class="card-title">Gastos Cancelables</h3>
-        <button class="add-btn" (click)="toggleCancellableForm()">
-          <ion-icon name="add-outline"></ion-icon>
+        <button class="add-btn" aria-label="Agregar gasto cancelable" (click)="toggleCancellableForm()">
+          <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
         </button>
       </div>
 
@@ -537,25 +545,25 @@
         <div class="cancellable-form">
           <div class="form-field">
             <label>Nombre del Gasto</label>
-            <input type="text" [(ngModel)]="newCancellable.name" placeholder="Ej: Netflix, Gimnasio"/>
+            <input aria-label="Nombre del Gasto" type="text" [(ngModel)]="newCancellable.name" placeholder="Ej: Netflix, Gimnasio"/>
           </div>
           <div class="form-grid-2">
             <div class="form-field">
               <label>Monto Mensual</label>
-              <input appAmountInput [(ngModel)]="newCancellable.monthly_cost" placeholder="0.00"/>
+              <input aria-label="Monto Mensual" appAmountInput [(ngModel)]="newCancellable.monthly_cost" placeholder="0.00"/>
             </div>
             <div class="form-field">
               <label>Categoría</label>
-              <select [(ngModel)]="newCancellable.category">
+              <select aria-label="Categoría" [(ngModel)]="newCancellable.category">
                 @for (cat of cancellableCategories; track cat.value) {
-                  <option [value]="cat.value">{{ cat.icon }} {{ cat.label }}</option>
+                  <option [value]="cat.value">{{ cat.label }}</option>
                 }
               </select>
             </div>
           </div>
           <div class="form-field">
             <label>Prioridad de Cancelación</label>
-            <select [(ngModel)]="newCancellable.priority">
+            <select aria-label="Prioridad de Cancelación" [(ngModel)]="newCancellable.priority">
               @for (pri of cancellablePriorities; track pri.value) {
                 <option [value]="pri.value">{{ pri.label }}</option>
               }
@@ -573,7 +581,7 @@
           @for (expense of cancellableExpenses.expenses(); track expense.id) {
             <div class="cancellable-item">
               <div class="cancellable-left">
-                <span class="cancellable-icon"><ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon></span>
+                <span class="cancellable-icon"><ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon></span>
                 <div class="cancellable-info">
                   <span class="cancellable-name">{{ expense.name }}</span>
                   <span class="cancellable-meta">{{ getCategoryLabel(expense.category) }} · {{ getPriorityLabel(expense.priority) }}</span>
@@ -581,8 +589,8 @@
               </div>
               <div class="cancellable-right">
                 <span class="cancellable-amount">{{ expense.monthly_cost | currencyMxn }}/mes</span>
-                <button class="cancellable-delete" (click)="deleteCancellableExpense(expense.id)">
-                  <ion-icon name="trash-outline"></ion-icon>
+                <button type="button" class="row-action danger" (click)="deleteCancellableExpense(expense)" [attr.aria-label]="'Borrar ' + expense.name">
+                  <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                 </button>
               </div>
             </div>

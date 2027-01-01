@@ -3,7 +3,7 @@
     <div class="modal-header">
       <h2 class="modal-title">{{ modalTitle }}</h2>
       <button class="modal-close" (click)="close()">
-        <ion-icon name="close-outline"></ion-icon>
+        <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
       </button>
     </div>
 
@@ -38,7 +38,7 @@
         <!-- Deadline Option -->
         <div class="option-row" (click)="hasDeadline = !hasDeadline">
           <div class="option-left">
-            <ion-icon name="calendar-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="calendar-outline"></ion-icon>
             <span>Fecha límite</span>
           </div>
           <label class="toggle" (click)="$event.stopPropagation()">
@@ -61,7 +61,7 @@
         <!-- Monthly Target Option -->
         <div class="option-row" (click)="hasMonthlyTarget = !hasMonthlyTarget">
           <div class="option-left">
-            <ion-icon name="wallet-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="wallet-outline"></ion-icon>
             <span>Ahorro mensual fijo</span>
           </div>
           <label class="toggle" (click)="$event.stopPropagation()">

@@ -48,7 +48,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger to create profile on signup
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
@@ -210,25 +210,47 @@ ALTER TABLE savings_goals ENABLE ROW LEVEL SECURITY;
 -- Policies for savings_goals (personal goals: user_id match)
 DROP POLICY IF EXISTS "Users can view own savings goals" ON savings_goals;
 CREATE POLICY "Users can view own savings goals" ON savings_goals
-  FOR SELECT USING (
+  FOR SELECT TO authenticated USING (
     auth.uid() = user_id
     OR household_id = get_user_household_id(auth.uid())
   );
 
 DROP POLICY IF EXISTS "Users can insert own savings goals" ON savings_goals;
 CREATE POLICY "Users can insert own savings goals" ON savings_goals
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK (
+    auth.uid() = user_id
+    AND (household_id IS NULL OR household_id = get_user_household_id(auth.uid()))
+  );
 
 DROP POLICY IF EXISTS "Users can update own savings goals" ON savings_goals;
 CREATE POLICY "Users can update own savings goals" ON savings_goals
-  FOR UPDATE USING (
+  FOR UPDATE TO authenticated USING (
     auth.uid() = user_id
+    OR household_id = get_user_household_id(auth.uid())
+  ) WITH CHECK (
+    (auth.uid() = user_id AND household_id IS NULL)
     OR household_id = get_user_household_id(auth.uid())
   );
 
 DROP POLICY IF EXISTS "Users can delete own savings goals" ON savings_goals;
 CREATE POLICY "Users can delete own savings goals" ON savings_goals
-  FOR DELETE USING (auth.uid() = user_id);
+  FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- Una meta nunca cambia de dueño.
+CREATE OR REPLACE FUNCTION keep_goal_owner()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    RAISE EXCEPTION 'Una meta no puede cambiar de dueño';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = '';
+
+DROP TRIGGER IF EXISTS on_goal_owner_change ON savings_goals;
+CREATE TRIGGER on_goal_owner_change
+  BEFORE UPDATE ON savings_goals
+  FOR EACH ROW EXECUTE FUNCTION keep_goal_owner();
 
 -- Index for faster queries
 CREATE INDEX IF NOT EXISTS idx_savings_goals_user_id ON savings_goals(user_id);
@@ -254,7 +276,7 @@ ALTER TABLE savings_deposits ENABLE ROW LEVEL SECURITY;
 -- Policies for savings_deposits
 DROP POLICY IF EXISTS "Users can view own deposits" ON savings_deposits;
 CREATE POLICY "Users can view own deposits" ON savings_deposits
-  FOR SELECT USING (
+  FOR SELECT TO authenticated USING (
     auth.uid() = user_id
     OR goal_id IN (
       SELECT id FROM savings_goals
@@ -264,15 +286,20 @@ CREATE POLICY "Users can view own deposits" ON savings_deposits
 
 DROP POLICY IF EXISTS "Users can insert own deposits" ON savings_deposits;
 CREATE POLICY "Users can insert own deposits" ON savings_deposits
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK (
+    auth.uid() = user_id AND goal_id IN (SELECT id FROM savings_goals)
+  );
 
 DROP POLICY IF EXISTS "Users can update own deposits" ON savings_deposits;
 CREATE POLICY "Users can update own deposits" ON savings_deposits
-  FOR UPDATE USING (auth.uid() = user_id);
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id)
+  WITH CHECK (
+    auth.uid() = user_id AND goal_id IN (SELECT id FROM savings_goals)
+  );
 
 DROP POLICY IF EXISTS "Users can delete own deposits" ON savings_deposits;
 CREATE POLICY "Users can delete own deposits" ON savings_deposits
-  FOR DELETE USING (auth.uid() = user_id);
+  FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- Index for faster queries
 CREATE INDEX IF NOT EXISTS idx_savings_deposits_goal_id ON savings_deposits(goal_id);
@@ -457,7 +484,7 @@ BEGIN
   VALUES (NEW.id);
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger to create default settings
 DROP TRIGGER IF EXISTS on_auth_user_created_settings ON auth.users;
@@ -567,7 +594,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger for auto-updating goal amounts
 DROP TRIGGER IF EXISTS on_deposit_change ON savings_deposits;
@@ -988,8 +1015,7 @@ CREATE OR REPLACE FUNCTION get_user_id_by_email(p_email TEXT)
 RETURNS UUID AS $$
   SELECT id FROM auth.users WHERE email = lower(trim(p_email)) LIMIT 1;
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
-REVOKE EXECUTE ON FUNCTION get_user_id_by_email(TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION get_user_id_by_email(TEXT) TO authenticated;
+REVOKE EXECUTE ON FUNCTION get_user_id_by_email(TEXT) FROM PUBLIC, anon, authenticated;
 
 -- Function to get household income summary (SECURITY DEFINER to bypass RLS)
 CREATE OR REPLACE FUNCTION get_household_income_summary(p_household_id UUID)
@@ -1098,3 +1124,124 @@ CREATE TRIGGER on_household_member_removed
 -- Add updated_at to tables if missing
 -- ALTER TABLE expenses ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
 -- ALTER TABLE income_sources ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ DEFAULT NOW();
+
+-- =====================================================
+-- CUÁNTO PUEDES GASTAR HASTA EL PRÓXIMO PAGO
+-- Same as migrations/2027_01_01_pay_cycle.sql
+-- =====================================================
+-- ---------- 1. En qué quincena se paga cada gasto ----------
+-- Para quien cobra por quincena. 'first': del 1 al 15. 'second': del 16 al fin de mes. 'both': la mitad en cada una.
+ALTER TABLE expenses ADD COLUMN IF NOT EXISTS pay_period TEXT NOT NULL DEFAULT 'both'
+  CHECK (pay_period IN ('first', 'second', 'both'));
+
+-- ---------- 2. Quién paga un gasto compartido ----------
+-- Lo paga quien lo anotó, salvo que esa misma persona marque que lo paga su pareja.
+ALTER TABLE shared_expenses ADD COLUMN IF NOT EXISTS paid_by_partner BOOLEAN NOT NULL DEFAULT false;
+
+DROP POLICY IF EXISTS "Users can choose who pays own shared expenses" ON shared_expenses;
+CREATE POLICY "Users can choose who pays own shared expenses" ON shared_expenses
+  FOR UPDATE TO authenticated USING (
+    user_id = auth.uid() AND household_id = get_user_household_id(auth.uid())
+  );
+REVOKE UPDATE ON shared_expenses FROM anon, authenticated;
+GRANT UPDATE (paid_by_partner) ON shared_expenses TO authenticated;
+
+-- ---------- 3. Cómo cobra cada persona: se guarda una vez ----------
+-- month_end_amount: solo si los dos pagos del mes son distintos. Entonces amount
+-- es el del día 15 y este, el de fin de mes.
+ALTER TABLE income_sources ADD COLUMN IF NOT EXISTS month_end_amount DECIMAL(12,2)
+  CHECK (month_end_amount >= 0);
+-- Cambia en cada pago: amount es lo mínimo que suele cobrar.
+ALTER TABLE income_sources ADD COLUMN IF NOT EXISTS is_variable BOOLEAN NOT NULL DEFAULT false;
+-- Día de pago de quien cobra por semana: 0 es domingo, 5 es viernes.
+ALTER TABLE income_sources ADD COLUMN IF NOT EXISTS pay_weekday SMALLINT NOT NULL DEFAULT 5
+  CHECK (pay_weekday BETWEEN 0 AND 6);
+
+-- Igual que toMonthlyAmount en la app.
+CREATE OR REPLACE FUNCTION get_household_income_summary(p_household_id UUID)
+RETURNS TABLE(user_id UUID, full_name TEXT, total_income DECIMAL) AS $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM public.household_members hm
+    WHERE hm.household_id = p_household_id AND hm.user_id = auth.uid()
+  ) THEN
+    RAISE EXCEPTION 'Not a member of this household';
+  END IF;
+
+  RETURN QUERY
+  SELECT
+    hm.user_id,
+    COALESCE(p.full_name, 'Sin nombre') AS full_name,
+    COALESCE(SUM(
+      CASE WHEN i.frequency = 'biweekly' AND i.month_end_amount IS NOT NULL
+        THEN i.amount + i.month_end_amount
+        ELSE public.monthly_income_amount(i.amount, i.frequency)
+      END
+    ), 0) AS total_income
+  FROM public.household_members hm
+  LEFT JOIN public.profiles p ON p.id = hm.user_id
+  LEFT JOIN public.income_sources i ON i.user_id = hm.user_id
+  WHERE hm.household_id = p_household_id
+  GROUP BY hm.user_id, p.full_name;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = '';
+
+-- Un pago que fue distinto, por ejemplo por un bono. Es opcional y personal.
+CREATE TABLE IF NOT EXISTS pay_corrections (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  frequency TEXT NOT NULL CHECK (frequency IN ('monthly', 'biweekly', 'weekly')),
+  period_start DATE NOT NULL,
+  amount DECIMAL(12,2) NOT NULL CHECK (amount >= 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE(user_id, frequency, period_start)
+);
+
+ALTER TABLE pay_corrections ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON pay_corrections FROM anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON pay_corrections TO authenticated;
+
+DROP POLICY IF EXISTS "Users can manage own pay corrections" ON pay_corrections;
+CREATE POLICY "Users can manage own pay corrections" ON pay_corrections
+  FOR ALL TO authenticated USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+
+-- ---------- 4. "Ya le pasé": solo lo ven quien pasa y quien recibe ----------
+CREATE TABLE IF NOT EXISTS household_transfers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  household_id UUID REFERENCES households(id) ON DELETE CASCADE NOT NULL,
+  -- Por mes, para que cuadre aunque cada quien cobre en fechas distintas
+  month DATE NOT NULL CHECK (EXTRACT(DAY FROM month) = 1),
+  from_user UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  to_user UUID REFERENCES auth.users(id) ON DELETE CASCADE NOT NULL,
+  amount DECIMAL(12,2) NOT NULL CHECK (amount > 0),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CHECK (from_user <> to_user)
+);
+
+ALTER TABLE household_transfers ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON household_transfers FROM anon, authenticated;
+GRANT SELECT, INSERT, DELETE ON household_transfers TO authenticated;
+CREATE INDEX IF NOT EXISTS idx_household_transfers_household_month
+  ON household_transfers(household_id, month);
+
+DROP POLICY IF EXISTS "Both people can view their transfers" ON household_transfers;
+CREATE POLICY "Both people can view their transfers" ON household_transfers
+  FOR SELECT TO authenticated USING (
+    auth.uid() IN (from_user, to_user)
+    AND household_id = get_user_household_id(auth.uid())
+  );
+
+-- La subconsulta respeta las reglas de household_members: solo ve el hogar propio.
+DROP POLICY IF EXISTS "Users can record transfers they made" ON household_transfers;
+CREATE POLICY "Users can record transfers they made" ON household_transfers
+  FOR INSERT TO authenticated WITH CHECK (
+    from_user = auth.uid()
+    AND household_id = get_user_household_id(auth.uid())
+    AND to_user IN (SELECT user_id FROM household_members)
+  );
+
+DROP POLICY IF EXISTS "Users can undo transfers they made" ON household_transfers;
+CREATE POLICY "Users can undo transfers they made" ON household_transfers
+  FOR DELETE TO authenticated USING (
+    from_user = auth.uid() AND household_id = get_user_household_id(auth.uid())
+  );

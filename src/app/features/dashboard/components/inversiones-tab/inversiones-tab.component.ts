@@ -41,6 +41,7 @@ interface ChartSegment {
   dashArray: string;
   offset: number;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-inversiones-tab',
@@ -90,7 +91,8 @@ export class InversionesTabComponent implements OnInit {
     public investmentSvc: InvestmentService,
     public userSettings: UserSettingsService,
     public ratesService: FinancialRatesService,
-    public emergencyAllocationSvc: EmergencyAllocationService
+    public emergencyAllocationSvc: EmergencyAllocationService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       trendingUpOutline,
@@ -312,8 +314,12 @@ export class InversionesTabComponent implements OnInit {
     this.resetInvestmentForm();
   }
 
-  async deleteInvestment(id: string): Promise<void> {
-    await this.investmentSvc.deleteInvestment(id);
+  async deleteInvestment(inv: Investment): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: inv.name,
+      action: () => this.investmentSvc.deleteInvestment(inv.id)
+    });
+    if (!deleted) return;
     // Adjust current page if needed after deletion
     if (this.currentPage > this.totalPages() && this.totalPages() > 0) {
       this.currentPage = this.totalPages();

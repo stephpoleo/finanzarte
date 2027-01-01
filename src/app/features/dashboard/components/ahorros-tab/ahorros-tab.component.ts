@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -19,6 +20,7 @@ import {
   addOutline,
   createOutline,
   trashOutline,
+  chevronForwardOutline,
   closeOutline,
   checkmarkOutline,
   airplaneOutline,
@@ -30,13 +32,13 @@ import {
   homeOutline,
   medicalOutline,
   fitnessOutline,
-  sparklesOutline
+  sparklesOutline,
+  starOutline
 } from 'ionicons/icons';
 
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
 import { InvestmentService } from '../../../../core/services/investment.service';
-import { ExpenseService } from '../../../../core/services/expense.service';
-import { IncomeSourceService } from '../../../../core/services/income-source.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { FinancialRatesService } from '../../../../core/services/financial-rates.service';
 import { EmergencyAllocationService } from '../../../../core/services/emergency-allocation.service';
 import { ShortTermGoalService } from '../../../../core/services/short-term-goal.service';
@@ -45,11 +47,12 @@ import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import { FINANCIAL_LEVELS, FinancialLevel, SHORT_TERM_GOAL_ICONS, SHORT_TERM_GOAL_COLORS } from '../../../../models';
 import { ShortTermGoal } from '../../../../models/short-term-goal.model';
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-ahorros-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './ahorros-tab.component.html',
   styleUrls: ['./ahorros-tab.component.scss']
 })
@@ -115,12 +118,12 @@ export class AhorrosTabComponent implements OnInit {
   constructor(
     public userSettings: UserSettingsService,
     public investmentSvc: InvestmentService,
-    public expenses: ExpenseService,
-    public incomeSources: IncomeSourceService,
     public ratesService: FinancialRatesService,
     private allocationService: EmergencyAllocationService,
     public shortTermGoalSvc: ShortTermGoalService,
-    public debts: DebtService
+    public debts: DebtService,
+    private confirmDelete: ConfirmDeleteService,
+    public paycheck: PaycheckService
   ) {
     addIcons({
       leafOutline,
@@ -138,6 +141,7 @@ export class AhorrosTabComponent implements OnInit {
       addOutline,
       createOutline,
       trashOutline,
+      chevronForwardOutline,
       closeOutline,
       checkmarkOutline,
       airplaneOutline,
@@ -149,7 +153,8 @@ export class AhorrosTabComponent implements OnInit {
       homeOutline,
       medicalOutline,
       fitnessOutline,
-      sparklesOutline
+      sparklesOutline,
+      starOutline
     });
 
     // Set default deadline to 6 months from now
@@ -178,8 +183,7 @@ export class AhorrosTabComponent implements OnInit {
 
   get ltCurrentSavings(): number { return this.investmentSvc.totalInvested(); }
 
-  get ltMonthlySavings(): number { return this.userSettings.longtermMonthlySavings(); }
-  set ltMonthlySavings(value: number) { this.userSettings.updateLongtermSettings({ longterm_monthly_savings: value }); }
+  get ltMonthlySavings(): number { return this.paycheck.monthlyLeft(); }
 
   get ltAnnualReturn(): number {
     const emergencySavings = this.emergencyCurrentSavings;
@@ -198,14 +202,9 @@ export class AhorrosTabComponent implements OnInit {
 
   get emergencyCurrentSavings(): number { return this.userSettings.emergencyCurrentSavings(); }
 
-  // Available savings from Presupuesto (income - expenses)
-  get availableSavings(): number {
-    return Math.max(0, this.incomeSources.totalIncome() - this.expenses.totalExpenses());
-  }
-
-  // Savings recommended amount (after emergency allocation)
+  // What the goals already set aside, plus what the emergency fund leaves
   get savingsRecommendedAmount(): number {
-    return this.availableSavings * (1 - this.emergencyRecommendedPct / 100);
+    return this.paycheck.monthlySaving() + this.paycheck.monthlyUnassigned() * (1 - this.emergencyRecommendedPct / 100);
   }
 
   // Short-term allocation (sum of monthly contributions)
@@ -229,14 +228,12 @@ export class AhorrosTabComponent implements OnInit {
   }
 
   // Auto-calculated values
-  get ltAutoMonthlyExpenses(): number { return this.expenses.totalExpenses(); }
+  get ltAutoMonthlyExpenses(): number { return this.paycheck.monthlyExpenses(); }
   get ltAutoMonthlySavings(): number { return this.emergencyAvailableSavings; }
   get ltAutoAnnualReturn(): number { return this.ltAnnualReturn; }
 
   get emergencyAvailableSavings(): number {
-    const income = this.userSettings.emergencyMonthlyIncome();
-    const expenseTotal = this.userSettings.emergencyMonthlyExpenses();
-    return Math.max(0, income - expenseTotal);
+    return this.paycheck.monthlyLeft();
   }
 
   // Total savings for LONG-TERM only (emergency + investments, NOT short-term)
@@ -382,6 +379,15 @@ export class AhorrosTabComponent implements OnInit {
   async saveShortTermEdit(): Promise<void> {
     if (!this.editingShortTermId || !this.editShortTermGoal.name || !this.editShortTermGoal.target_amount) return;
 
+    // A new date or target needs another monthly amount, unless the person wrote one.
+    const before = this.shortTermGoalSvc.goals().find(g => g.id === this.editingShortTermId);
+    const edited = this.editShortTermGoal;
+    if (before && edited.monthly_contribution === before.monthly_contribution
+      && (edited.target_amount !== before.target_amount || edited.deadline !== before.deadline)) {
+      edited.monthly_contribution = this.shortTermGoalSvc.calculateSuggestedMonthlyContribution(
+        edited.target_amount, edited.current_amount, edited.deadline);
+    }
+
     await this.shortTermGoalSvc.updateGoal(this.editingShortTermId, {
       name: this.editShortTermGoal.name,
       target_amount: this.editShortTermGoal.target_amount,
@@ -408,8 +414,11 @@ export class AhorrosTabComponent implements OnInit {
     };
   }
 
-  async deleteShortTermGoal(id: string): Promise<void> {
-    await this.shortTermGoalSvc.deleteGoal(id);
+  async deleteShortTermGoal(goal: ShortTermGoal): Promise<void> {
+    await this.confirmDelete.ask({
+      name: goal.name,
+      action: () => this.shortTermGoalSvc.deleteGoal(goal.id)
+    });
   }
 
   getShortTermProgress(goal: ShortTermGoal): number {

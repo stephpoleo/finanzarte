@@ -27,6 +27,8 @@ import {
 } from 'ionicons/icons';
 
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
+import { IncomeSourceService } from '../../../../core/services/income-source.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { CancellableExpenseService } from '../../../../core/services/cancellable-expense.service';
 import { FinancialRatesService } from '../../../../core/services/financial-rates.service';
 import { EmergencyAllocationService } from '../../../../core/services/emergency-allocation.service';
@@ -48,12 +50,14 @@ import {
   SOFIPO_TAX_EXEMPT_LIMIT
 } from '../../../../models';
 import { TAX_EXEMPT_LIMIT } from '../../../../data/savings-instruments';
+import { PROTECTION_LABEL, depositProtection } from '../../../../data/deposit-protection';
 
 interface EmergencyMilestone {
   label: string;
   months: number;
   emoji: string;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-emergencia-tab',
@@ -150,7 +154,10 @@ export class EmergenciaTabComponent implements OnInit {
     public userSettings: UserSettingsService,
     public cancellableExpenses: CancellableExpenseService,
     public ratesService: FinancialRatesService,
-    public allocationService: EmergencyAllocationService
+    public allocationService: EmergencyAllocationService,
+    private confirmDelete: ConfirmDeleteService,
+    public paycheck: PaycheckService,
+    private incomeSources: IncomeSourceService
   ) {
     addIcons({
       shieldCheckmarkOutline,
@@ -204,11 +211,9 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   // Getters/setters synced with UserSettingsService
-  get emergencyMonthlyIncome(): number { return this.userSettings.emergencyMonthlyIncome(); }
-  set emergencyMonthlyIncome(value: number) { this.userSettings.updateEmergencySettings({ emergency_monthly_income: value }); }
-
-  get emergencyMonthlyExpenses(): number { return this.userSettings.emergencyMonthlyExpenses(); }
-  set emergencyMonthlyExpenses(value: number) { this.userSettings.updateEmergencySettings({ emergency_monthly_expenses: value }); }
+  // Live totals: the saved copy only changes when the budget tab is edited.
+  get emergencyMonthlyIncome(): number { return this.incomeSources.totalIncome(); }
+  get emergencyMonthlyExpenses(): number { return this.paycheck.monthlyExpenses(); }
 
   get emergencyCurrentSavings(): number { return this.userSettings.emergencyCurrentSavings(); }
   set emergencyCurrentSavings(value: number) { this.userSettings.updateEmergencySettings({ emergency_current_savings: value }); }
@@ -264,9 +269,14 @@ export class EmergenciaTabComponent implements OnInit {
     this.syncCurrentSavingsToTotal();
   }
 
-  disableCash(): void {
-    this.userSettings.updateEmergencySettings({ emergency_cash_amount: 0 });
-    this.syncCurrentSavingsToTotal();
+  async disableCash(): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: 'Efectivo físico',
+      action: async () => {
+        await this.userSettings.updateEmergencySettings({ emergency_cash_amount: 0 });
+      }
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 
   useCashRecommendation(): void {
@@ -296,7 +306,8 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   isMilestoneDone(milestone: EmergencyMilestone): boolean {
-    return this.emergencyCurrentSavings >= this.getMilestoneTarget(milestone);
+    const target = this.getMilestoneTarget(milestone);
+    return target > 0 && this.emergencyCurrentSavings >= target;
   }
 
   getMilestoneProgress(milestone: EmergencyMilestone): number {
@@ -347,6 +358,10 @@ export class EmergenciaTabComponent implements OnInit {
 
   toggleEmergencyTips(): void {
     this.emergencyTipsExpanded = !this.emergencyTipsExpanded;
+  }
+
+  protectionLabel(name: string): string {
+    return PROTECTION_LABEL[depositProtection(name)];
   }
 
   // Check if a SOFIPO has the best rate
@@ -402,8 +417,11 @@ export class EmergenciaTabComponent implements OnInit {
     this.resetCancellableForm();
   }
 
-  async deleteCancellableExpense(id: string): Promise<void> {
-    await this.cancellableExpenses.deleteExpense(id);
+  async deleteCancellableExpense(expense: CancellableExpense): Promise<void> {
+    await this.confirmDelete.ask({
+      name: expense.name,
+      action: () => this.cancellableExpenses.deleteExpense(expense.id)
+    });
   }
 
   getCategoryLabel(category: CancellableCategory): string {
@@ -536,9 +554,12 @@ export class EmergenciaTabComponent implements OnInit {
     this.syncCurrentSavingsToTotal();
   }
 
-  async deleteSofipoAllocation(id: string): Promise<void> {
-    await this.allocationService.deleteSofipoAllocation(id);
-    this.syncCurrentSavingsToTotal();
+  async deleteSofipoAllocation(alloc: SofipoAllocation): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: alloc.sofipo_name,
+      action: () => this.allocationService.deleteSofipoAllocation(alloc.id)
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 
   getTermLabel(termDays: number): string {
@@ -585,7 +606,10 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   async deleteCetesAllocation(): Promise<void> {
-    await this.allocationService.deleteCetesAllocation();
-    this.syncCurrentSavingsToTotal();
+    const deleted = await this.confirmDelete.ask({
+      name: 'CETES',
+      action: () => this.allocationService.deleteCetesAllocation()
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 }

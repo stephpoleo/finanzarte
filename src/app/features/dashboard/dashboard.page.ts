@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 
 import {
   IonContent,
@@ -25,7 +25,9 @@ import {
   personOutline,
   peopleOutline,
   flameOutline,
-  mailOutline
+  mailOutline,
+  cashOutline,
+  chevronForwardOutline
 } from 'ionicons/icons';
 
 import { ProfileService } from '../../core/services/profile.service';
@@ -40,6 +42,8 @@ import { CancellableExpenseService } from '../../core/services/cancellable-expen
 import { ShortTermGoalService } from '../../core/services/short-term-goal.service';
 import { HouseholdService } from '../../core/services/household.service';
 import { DebtService } from '../../core/services/debt.service';
+import { PaycheckService } from '../../core/services/paycheck.service';
+import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 
 import { PresupuestoTabComponent } from './components/presupuesto-tab/presupuesto-tab.component';
 import { DeudasTabComponent } from './components/deudas-tab/deudas-tab.component';
@@ -61,6 +65,7 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
     IonRefresher,
     IonRefresherContent,
     IonIcon,
+    CurrencyMxnPipe,
     PresupuestoTabComponent,
     DeudasTabComponent,
     EmergenciaTabComponent,
@@ -72,12 +77,14 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
   styleUrls: ['./dashboard.page.scss']
 })
 export class DashboardPage implements OnInit {
+  @ViewChild(PresupuestoTabComponent) private presupuesto?: PresupuestoTabComponent;
   activeTab: TabType = 'presupuesto';
+  private totalsOnLeave: string | null = null;
 
   constructor(
     private auth: AuthService,
     private profile: ProfileService,
-    private incomeSources: IncomeSourceService,
+    public incomeSources: IncomeSourceService,
     private expenses: ExpenseService,
     private savingsGoals: SavingsGoalService,
     private investments: InvestmentService,
@@ -86,7 +93,8 @@ export class DashboardPage implements OnInit {
     private shortTermGoals: ShortTermGoalService,
     private debts: DebtService,
     private router: Router,
-    public household: HouseholdService
+    public household: HouseholdService,
+    public paycheck: PaycheckService
   ) {
     addIcons({
       menuOutline,
@@ -101,12 +109,54 @@ export class DashboardPage implements OnInit {
       personOutline,
       peopleOutline,
       flameOutline,
-      mailOutline
+      mailOutline,
+      cashOutline,
+          chevronForwardOutline
     });
   }
 
   async ngOnInit(): Promise<void> {
     await this.loadData();
+    this.welcomeNewUser();
+  }
+
+  /** Someone with nothing saved starts with three questions, only once per device. */
+  private welcomeNewUser(): void {
+    const isNew = this.paycheck.ready()
+      && !this.incomeSources.incomeSources().length
+      && !this.expenses.expenses().length
+      && !this.household.isInHousehold()
+      && !this.household.pendingInvitations().length;
+    const userId = this.auth.user()?.id;
+    if (!isNew || !userId || this.router.url !== '/dashboard') return;
+
+    const key = `finanzarte-inicio-${userId}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch {
+      return; // Without storage it would come back every time.
+    }
+    this.goToPaycheck();
+  }
+
+  private savedTotals(): string | null {
+    const tab = this.presupuesto;
+    return tab ? `${tab.effectivePersonalExpenses} ${this.incomeSources.totalIncome()}` : null;
+  }
+
+  // Expenses and the salary can change on their own pages; the saved totals must follow.
+  ionViewWillLeave(): void {
+    this.totalsOnLeave = this.savedTotals();
+  }
+
+  ionViewDidEnter(): void {
+    // The household can be new, and the couple's goals change from either phone.
+    void this.paycheck.loadHouseholdGoals();
+    const tab = this.presupuesto;
+    if (tab && this.totalsOnLeave !== null && this.savedTotals() !== this.totalsOnLeave && !tab.isHouseholdMode) {
+      tab.syncEmergencySettings();
+    }
   }
 
   async loadData(): Promise<void> {
@@ -119,9 +169,10 @@ export class DashboardPage implements OnInit {
       this.userSettings.loadSettings(),
       this.cancellableExpenses.loadExpenses(),
       this.shortTermGoals.loadGoals(),
-      this.household.loadHousehold(),
+      this.paycheck.loadHousehold(),
       this.household.loadInvitations(),
-      this.debts.loadDebts()
+      this.debts.loadDebts(),
+      this.paycheck.loadRecords()
     ]);
   }
 
@@ -138,14 +189,14 @@ export class DashboardPage implements OnInit {
   }
 
   get emergencyAvailableSavings(): number {
-    return Math.max(0, this.incomeSources.totalIncome() - this.expenses.totalExpenses());
+    return this.paycheck.monthlyUnassigned();
   }
 
   // Emergency fund allocation driven by EMERGENCY_MILESTONES so all tabs agree
   // on what counts as "complete" (the final 24-month milestone).
   get emergencyRecommendedPct(): number {
     const currentSavings = this.userSettings.emergencyCurrentSavings();
-    const monthlyExpenses = this.expenses.totalExpenses() || 1;
+    const monthlyExpenses = this.paycheck.monthlyExpenses() || 1;
 
     if (currentSavings < 10000) return 100;
 
@@ -154,6 +205,10 @@ export class DashboardPage implements OnInit {
       if (monthsCovered < m.months) return m.recommendedPercentage;
     }
     return 0; // Final milestone reached
+  }
+
+  goToPaycheck(): void {
+    this.router.navigate(['/quincena']);
   }
 
   goToSettings(): void {

@@ -12,11 +12,11 @@
         </div>
       </div>
       <div class="header-actions">
-        <button class="settings-btn" (click)="goToSettings()" title="Ajustes">
-          <ion-icon name="settings-outline"></ion-icon>
+        <button class="settings-btn" (click)="goToSettings()" aria-label="Ajustes">
+          <ion-icon aria-hidden="true" name="settings-outline"></ion-icon>
         </button>
-        <button class="logout-btn" (click)="logout()" title="Cerrar sesión">
-          <ion-icon name="log-out-outline"></ion-icon>
+        <button class="logout-btn" (click)="logout()" aria-label="Cerrar sesión">
+          <ion-icon aria-hidden="true" name="log-out-outline"></ion-icon>
         </button>
       </div>
     </header>
@@ -28,15 +28,17 @@
           <button
             class="toggle-btn"
             [class.active]="household.viewMode() === 'personal'"
+            [attr.aria-pressed]="household.viewMode() === 'personal'"
             (click)="household.viewMode.set('personal')">
-            <ion-icon name="person-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="person-outline"></ion-icon>
             <span>Personal</span>
           </button>
           <button
             class="toggle-btn"
             [class.active]="household.viewMode() === 'household'"
+            [attr.aria-pressed]="household.viewMode() === 'household'"
             (click)="household.viewMode.set('household')">
-            <ion-icon name="people-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
             <span>Hogar</span>
           </button>
         </div>
@@ -68,6 +70,31 @@
     }
 
     @if (activeTab === 'presupuesto') {
+      @if (paycheck.ready()) {
+        <button type="button" class="paycheck-entry" (click)="goToPaycheck()">
+          <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
+          <span>
+            @if (incomeSources.incomeSources().length) {
+              <span>{{ paycheck.free() < 0 ? 'Te faltan' : 'Disponible' }}</span>
+              <strong class="paycheck-amount">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</strong>
+              <span>{{ paycheck.labels().until }}</span>
+              @if (paycheck.free() >= 0 && paycheck.savingsGoal() > 0) {
+                <span class="paycheck-savings">
+                  @if (paycheck.savingsSetAside() < paycheck.savingsGoal()) {
+                    No alcanza para todo tu ahorro
+                  } @else {
+                    Ya restamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro
+                  }
+                </span>
+              }
+            } @else {
+              <strong>¿Llegas a tu próximo pago?</strong>
+              <span>Responde tres preguntas, una sola vez.</span>
+            }
+          </span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </button>
+      }
       <app-presupuesto-tab
         (navigateToEmergencia)="navigateToTab('emergencia')"
         (navigateToAhorros)="navigateToTab('ahorros')">
@@ -103,29 +130,29 @@
 <!-- Bottom Navigation: outside scroll -->
 <ion-footer class="ion-no-border">
   <ion-toolbar class="footer-toolbar">
-    <nav class="nav-tabs">
-      <button class="nav-tab" [class.active-green]="activeTab === 'presupuesto'" (click)="navigateToTab('presupuesto')">
-        <ion-icon name="wallet-outline"></ion-icon>
+    <nav class="nav-tabs" aria-label="Secciones">
+      <button class="nav-tab" [class.active-green]="activeTab === 'presupuesto'" [attr.aria-current]="activeTab === 'presupuesto' ? 'page' : null" (click)="navigateToTab('presupuesto')">
+        <ion-icon aria-hidden="true" name="wallet-outline"></ion-icon>
         <span>Presupuesto</span>
       </button>
-      <button class="nav-tab" [class.active-red]="activeTab === 'deudas'" (click)="navigateToTab('deudas')">
-        <ion-icon name="flame-outline"></ion-icon>
+      <button class="nav-tab" [class.active-red]="activeTab === 'deudas'" [attr.aria-current]="activeTab === 'deudas' ? 'page' : null" (click)="navigateToTab('deudas')">
+        <ion-icon aria-hidden="true" name="flame-outline"></ion-icon>
         <span>Deudas</span>
       </button>
-      <button class="nav-tab" [class.active-cyan]="activeTab === 'emergencia'" (click)="navigateToTab('emergencia')">
-        <ion-icon name="shield-checkmark-outline"></ion-icon>
+      <button class="nav-tab" [class.active-cyan]="activeTab === 'emergencia'" [attr.aria-current]="activeTab === 'emergencia' ? 'page' : null" (click)="navigateToTab('emergencia')">
+        <ion-icon aria-hidden="true" name="shield-checkmark-outline"></ion-icon>
         <span>Emergencia</span>
       </button>
-      <button class="nav-tab" [class.active-amber]="activeTab === 'ahorros'" (click)="navigateToTab('ahorros')">
-        <ion-icon name="leaf-outline"></ion-icon>
+      <button class="nav-tab" [class.active-amber]="activeTab === 'ahorros'" [attr.aria-current]="activeTab === 'ahorros' ? 'page' : null" (click)="navigateToTab('ahorros')">
+        <ion-icon aria-hidden="true" name="leaf-outline"></ion-icon>
         <span>Ahorros</span>
       </button>
-      <button class="nav-tab" [class.active-indigo]="activeTab === 'inversiones'" (click)="navigateToTab('inversiones')">
-        <ion-icon name="trending-up-outline"></ion-icon>
+      <button class="nav-tab" [class.active-indigo]="activeTab === 'inversiones'" [attr.aria-current]="activeTab === 'inversiones' ? 'page' : null" (click)="navigateToTab('inversiones')">
+        <ion-icon aria-hidden="true" name="trending-up-outline"></ion-icon>
         <span>Inversiones</span>
       </button>
-      <button class="nav-tab" [class.active-purple]="activeTab === 'retiro'" (click)="navigateToTab('retiro')">
-        <ion-icon name="flag-outline"></ion-icon>
+      <button class="nav-tab" [class.active-purple]="activeTab === 'retiro'" [attr.aria-current]="activeTab === 'retiro' ? 'page' : null" (click)="navigateToTab('retiro')">
+        <ion-icon aria-hidden="true" name="flag-outline"></ion-icon>
         <span>Retiro</span>
       </button>
     </nav>

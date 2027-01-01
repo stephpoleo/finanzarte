@@ -1,7 +1,8 @@
 import { Component, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { IonIcon } from '@ionic/angular/standalone';
+import { RouterLink } from '@angular/router';
+import { IonIcon, NavController } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   cashOutline,
@@ -19,6 +20,7 @@ import {
   wifiOutline,
   carOutline,
   restaurantOutline,
+  gameControllerOutline,
   bagHandleOutline,
   medicalOutline,
   schoolOutline,
@@ -37,15 +39,18 @@ import { SavingsGoalService } from '../../../../core/services/savings-goal.servi
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
 import { HouseholdService } from '../../../../core/services/household.service';
 import { DebtService } from '../../../../core/services/debt.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import {
   IncomeSource,
+  isSalaryName,
   Expense,
   ExpenseCategory,
   ExpenseType,
   IncomeFrequency,
   EXPENSE_CATEGORIES,
+  EXPENSE_CATEGORY_COLORS,
   ExpenseSplitMode,
   EMERGENCY_MILESTONES
 } from '../../../../models';
@@ -55,17 +60,21 @@ interface ChartSegment {
   dashArray: string;
   offset: number;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-presupuesto-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './presupuesto-tab.component.html',
   styleUrls: ['./presupuesto-tab.component.scss']
 })
 export class PresupuestoTabComponent implements OnInit {
   @Output() navigateToEmergencia = new EventEmitter<void>();
   @Output() navigateToAhorros = new EventEmitter<void>();
+
+  /** A salary is only added or changed in its own page */
+  isSalaryName = isSalaryName;
 
   // Income form state
   showIncomeForm = false;
@@ -77,7 +86,7 @@ export class PresupuestoTabComponent implements OnInit {
 
   // Income edit state
   editingIncomeId: string | null = null;
-  editIncome: { name: string; amount: number; frequency: IncomeFrequency } = {
+  editIncome: { name: string; amount: number; frequency: IncomeFrequency; month_end_amount?: number | null } = {
     name: '',
     amount: 0,
     frequency: 'monthly'
@@ -123,7 +132,10 @@ export class PresupuestoTabComponent implements OnInit {
     public savingsGoals: SavingsGoalService,
     public userSettings: UserSettingsService,
     public household: HouseholdService,
-    public debts: DebtService
+    public debts: DebtService,
+    public paycheck: PaycheckService,
+    private confirmDelete: ConfirmDeleteService,
+    private nav: NavController
   ) {
     addIcons({
       cashOutline,
@@ -141,6 +153,7 @@ export class PresupuestoTabComponent implements OnInit {
       wifiOutline,
       carOutline,
       restaurantOutline,
+      gameControllerOutline,
       bagHandleOutline,
       medicalOutline,
       schoolOutline,
@@ -266,6 +279,15 @@ export class PresupuestoTabComponent implements OnInit {
     return total;
   }
 
+  get hasSharedExpenses(): boolean {
+    return this.sharedExpenses.length > 0 || this.partnerSharedExpenses.length > 0;
+  }
+
+  /** The total differs from the lists below it as soon as something is shared or owed. */
+  get showExpenseBreakdown(): boolean {
+    return this.hasSharedExpenses || this.debts.totalMinimumPayment() > 0;
+  }
+
   get splitModeLabel(): string {
     return this.household.splitMode() === 'proportional' ? 'Proporcional' : '50/50';
   }
@@ -308,8 +330,13 @@ export class PresupuestoTabComponent implements OnInit {
     return 0; // Final milestone reached
   }
 
+  /** What the goals already set aside. "Disponible" subtracts it too, so no recommendation may reuse it. */
+  get goalsAmount(): number {
+    return Math.min(this.paycheck.monthlySaving(), this.availableSavings);
+  }
+
   get emergencyAllocationAmount(): number {
-    return (this.emergencyRecommendedPct / 100) * this.availableSavings;
+    return (this.emergencyRecommendedPct / 100) * (this.availableSavings - this.goalsAmount);
   }
 
   get longtermAllocationAmount(): number {
@@ -351,7 +378,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   async addIncome(): Promise<void> {
-    if (!this.newIncome.name || !this.newIncome.amount) return;
+    if (!this.newIncome.name || !this.newIncome.amount || isSalaryName(this.newIncome.name)) return;
     await this.incomeSources.addIncomeSource({
       name: this.newIncome.name,
       amount: this.newIncome.amount,
@@ -362,21 +389,41 @@ export class PresupuestoTabComponent implements OnInit {
     this.syncEmergencySettings();
   }
 
+  /** Without any income, the three questions also ask for the expenses. */
+  addSalary(name = ''): void {
+    this.nav.navigateForward(this.incomeSources.incomeSources().length ? '/como-te-pagan/nuevo' : '/quincena', { state: { name } });
+    this.showIncomeForm = false;
+    this.resetIncomeForm();
+  }
+
+  /** An income that now has the name of a salary is finished in the salary's page. */
+  continueAsSalary(): void {
+    this.nav.navigateForward(`/como-te-pagan/${this.editingIncomeId}`, { state: { name: this.editIncome.name.trim() } });
+    this.cancelIncomeEdit();
+  }
+
+  /** The salary has one place to change it; the other incomes are edited here. */
   startEditIncome(income: IncomeSource): void {
+    if (this.paycheck.salaries().some(s => s.id === income.id)) {
+      this.nav.navigateForward(`/como-te-pagan/${income.id}`);
+      return;
+    }
     this.editingIncomeId = income.id;
     this.editIncome = {
       name: income.name,
       amount: income.amount,
-      frequency: income.frequency
+      frequency: income.frequency,
+      month_end_amount: income.month_end_amount
     };
   }
 
   async saveIncomeEdit(): Promise<void> {
-    if (!this.editingIncomeId || !this.editIncome.name || !this.editIncome.amount) return;
+    if (!this.editingIncomeId || !this.editIncome.name || !this.editIncome.amount || isSalaryName(this.editIncome.name)) return;
     await this.incomeSources.updateIncomeSource(this.editingIncomeId, {
       name: this.editIncome.name,
       amount: this.editIncome.amount,
-      frequency: this.editIncome.frequency
+      frequency: this.editIncome.frequency,
+      ...(this.editIncome.month_end_amount != null ? { month_end_amount: this.editIncome.month_end_amount } : {})
     });
     this.cancelIncomeEdit();
     this.syncEmergencySettings();
@@ -387,9 +434,12 @@ export class PresupuestoTabComponent implements OnInit {
     this.editIncome = { name: '', amount: 0, frequency: 'monthly' };
   }
 
-  async deleteIncome(id: string): Promise<void> {
-    await this.incomeSources.deleteIncomeSource(id);
-    this.syncEmergencySettings();
+  async deleteIncome(income: IncomeSource): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: income.name,
+      action: () => this.incomeSources.deleteIncomeSource(income.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getFrequencyLabel(frequency: IncomeFrequency): string {
@@ -454,9 +504,15 @@ export class PresupuestoTabComponent implements OnInit {
     this.editExpense = { name: '', amount: 0, type: 'fixed', category: 'rent' };
   }
 
-  async deleteExpense(id: string): Promise<void> {
-    await this.expenses.deleteExpense(id);
-    this.syncEmergencySettings();
+  async deleteExpense(expense: Expense): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: expense.name,
+      detail: this.household.isSharedExpense(expense.id)
+        ? 'Es un gasto compartido: tu pareja también dejará de verlo. No se puede deshacer.'
+        : undefined,
+      action: () => this.expenses.deleteExpense(expense.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getCategoryIcon(category: ExpenseCategory): string {
@@ -464,22 +520,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   getCategoryColor(category: ExpenseCategory): string {
-    // Distinct hues per category. Cyan and amber are reserved for Fondo de
-    // Emergencia and Ahorro a Largo Plazo (heroes), so utilities and health
-    // use neighbouring but distinct hues to avoid collisions in the donut.
-    const colors: Record<ExpenseCategory, string> = {
-      rent: '#ef4444',
-      utilities: '#eab308',
-      subscriptions: '#a855f7',
-      loans: '#db2777',
-      food: '#22c55e',
-      transport: '#3b82f6',
-      entertainment: '#f97316',
-      health: '#0ea5e9',
-      education: '#6366f1',
-      other: '#64748b'
-    };
-    return colors[category] || '#64748b';
+    return EXPENSE_CATEGORY_COLORS[category] ?? EXPENSE_CATEGORY_COLORS.other;
   }
 
   getCategoryLabel(category: ExpenseCategory): string {
@@ -576,7 +617,7 @@ export class PresupuestoTabComponent implements OnInit {
   private getSavingsAllocationParts(): { label: string; amount: number; color: string }[] {
     return [
       { label: 'Fondo de Emergencia', amount: this.emergencyAllocationAmount, color: '#06b6d4' },
-      { label: 'Ahorro a Largo Plazo', amount: this.longtermAllocationAmount, color: '#f59e0b' }
+      { label: 'Ahorros', amount: this.longtermAllocationAmount, color: '#f59e0b' }
     ];
   }
 
@@ -584,7 +625,7 @@ export class PresupuestoTabComponent implements OnInit {
     if (this.currentChart === 0) {
       return [
         { label: 'Gastos', value: this.totalExpenses, color: '#60a5fa' },
-        { label: 'Disponible', value: this.availableSavings, color: '#10b981' }
+        { label: 'Te queda al mes', value: this.availableSavings, color: '#10b981' }
       ].filter(item => item.value > 0);
     } else {
       const items = this.getExpensesByCategory().map(item => ({
@@ -673,7 +714,8 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   // Sync emergency settings when income/expenses change
-  private syncEmergencySettings(): void {
+  /** Keeps the saved totals at hand. The tabs calculate their own from PaycheckService. */
+  syncEmergencySettings(): void {
     this.userSettings.updateEmergencySettings({
       emergency_monthly_income: this.totalIncome,
       emergency_monthly_expenses: this.totalExpenses

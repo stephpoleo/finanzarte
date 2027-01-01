@@ -23,6 +23,11 @@ export interface SavingsDeposit {
   created_at: string;
 }
 
+/** What is still worth setting aside each month: nothing once the goal is met. */
+export function pendingMonthlySaving(goal: { target_amount: number; current_amount: number }, monthly: number | null): number {
+  return Math.max(0, Math.min(monthly ?? 0, goal.target_amount - goal.current_amount));
+}
+
 // Default colors for savings goals
 export const GOAL_COLORS: { value: string; label: string }[] = [
   { value: '#6366f1', label: 'Índigo' },

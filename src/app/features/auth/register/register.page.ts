@@ -56,8 +56,8 @@ import { AuthService } from '../../../core/services/auth.service';
       <div class="register-page">
         <div class="register-container">
           <!-- Back Button -->
-          <a routerLink="/auth/login" class="back-button">
-            <ion-icon name="arrow-back"></ion-icon>
+          <a routerLink="/auth/login" class="back-button" aria-label="Volver a entrar">
+            <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
           </a>
 
           <!-- Logo Section -->
@@ -73,7 +73,7 @@ import { AuthService } from '../../../core/services/auth.service';
           <div class="register-card">
             <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
               <ion-item lines="none" class="input-item">
-                <ion-icon name="person-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="person-outline" slot="start"></ion-icon>
                 <ion-input
                   type="text"
                   formControlName="fullName"
@@ -83,7 +83,7 @@ import { AuthService } from '../../../core/services/auth.service';
               </ion-item>
 
               <ion-item lines="none" class="input-item birthdate-item">
-                <ion-icon name="calendar-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="calendar-outline" slot="start"></ion-icon>
                 <ion-label>Fecha de nacimiento</ion-label>
                 <ion-datetime-button
                   datetime="birthdate"
@@ -105,7 +105,7 @@ import { AuthService } from '../../../core/services/auth.service';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="mail-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="mail-outline" slot="start"></ion-icon>
                 <ion-input
                   type="email"
                   formControlName="email"
@@ -115,7 +115,7 @@ import { AuthService } from '../../../core/services/auth.service';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                 <ion-input
                   type="password"
                   formControlName="password"
@@ -129,11 +129,11 @@ import { AuthService } from '../../../core/services/auth.service';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                 <ion-input
                   type="password"
                   formControlName="confirmPassword"
-                  placeholder="Confirmar contraseña"
+                  placeholder="Repite contraseña"
                   autocomplete="new-password"
                 >
                   <ion-input-password-toggle
@@ -141,6 +141,8 @@ import { AuthService } from '../../../core/services/auth.service';
                   ></ion-input-password-toggle>
                 </ion-input>
               </ion-item>
+
+              <p class="password-hint">La contraseña lleva al menos 8 caracteres.</p>
 
               @if (errorMessage()) {
                 <ion-text color="danger" class="error-text">
@@ -164,7 +166,7 @@ import { AuthService } from '../../../core/services/auth.service';
                   <ion-spinner name="crescent"></ion-spinner>
                 } @else {
                   <span>Crear cuenta</span>
-                  <ion-icon name="arrow-forward" slot="end"></ion-icon>
+                  <ion-icon aria-hidden="true" name="arrow-forward" slot="end"></ion-icon>
                 }
               </ion-button>
             </form>
@@ -312,9 +314,16 @@ import { AuthService } from '../../../core/services/auth.service';
         --padding-end: 8px;
       }
 
+      /* The narrowest phones need the room for the text */
+      @media (max-width: 340px) {
+        .birthdate-item ion-icon[slot='start'] {
+          display: none;
+        }
+      }
+
       .birthdate-item ion-label {
         color: #9ca3af;
-        font-size: 1rem;
+        font-size: min(1rem, 4.5vw);
         flex: 1;
       }
 
@@ -327,7 +336,7 @@ import { AuthService } from '../../../core/services/auth.service';
         color: white;
         border-radius: 8px;
         padding: 6px 12px;
-        font-size: 0.875rem;
+        font-size: min(0.875rem, 3.9vw);
       }
 
       ion-input-password-toggle {
@@ -336,7 +345,13 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       ion-input-password-toggle::part(icon) {
-        color: #4f6df5;
+        color: #4361ee;
+      }
+
+      .password-hint {
+        margin: 0 0 12px;
+        color: #4b5563;
+        font-size: 0.8125rem;
       }
 
       .error-text,
@@ -385,7 +400,7 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       .login-link a {
-        color: #4f6df5;
+        color: #4361ee;
         text-decoration: none;
         font-weight: 600;
       }
@@ -468,8 +483,8 @@ import { AuthService } from '../../../core/services/auth.service';
         }
 
         .back-button {
-          width: 36px;
-          height: 36px;
+          width: 44px;
+          height: 44px;
         }
 
         .back-button ion-icon {
@@ -529,7 +544,7 @@ export class RegisterPage {
       fullName: ['', [Validators.required, Validators.minLength(2)]],
       birthDate: [defaultDate.toISOString(), [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', [Validators.required]],
     });
   }

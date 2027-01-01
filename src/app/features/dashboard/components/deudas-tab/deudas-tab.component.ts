@@ -45,6 +45,7 @@ import {
 } from '../../../../models/debt.model';
 import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-deudas-tab',
@@ -93,7 +94,8 @@ export class DeudasTabComponent implements OnInit {
     public creditCardCalc: CreditCardCalculatorService,
     public userSettings: UserSettingsService,
     public incomeSources: IncomeSourceService,
-    public expenses: ExpenseService
+    public expenses: ExpenseService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       cardOutline,
@@ -191,13 +193,7 @@ export class DeudasTabComponent implements OnInit {
   }
 
   async saveDebt(): Promise<void> {
-    console.log('saveDebt called', this.formData);
     if (!this.formData.name || this.formData.current_balance <= 0 || this.formData.minimum_payment <= 0) {
-      console.log('Validation failed:', {
-        name: this.formData.name,
-        balance: this.formData.current_balance,
-        minPayment: this.formData.minimum_payment
-      });
       return;
     }
     // Strip empty strings to null for nullable fields.
@@ -217,22 +213,21 @@ export class DeudasTabComponent implements OnInit {
     if (!payload.cat) delete payload.cat;
     if (!payload.current_period_balance) delete payload.current_period_balance;
 
-    console.log('Payload to save:', payload);
-
     if (this.editingId) {
-      const result = await this.debtService.updateDebt(this.editingId, payload);
-      console.log('Update result:', result);
+      await this.debtService.updateDebt(this.editingId, payload);
       // Collapse expanded view to force refresh
       this.expandedDebtId.set(null);
     } else {
-      const result = await this.debtService.addDebt(payload);
-      console.log('Add result:', result);
+      await this.debtService.addDebt(payload);
     }
     this.closeForm();
   }
 
-  async deleteDebt(id: string): Promise<void> {
-    await this.debtService.deleteDebt(id);
+  async deleteDebt(debt: Debt): Promise<void> {
+    await this.confirmDelete.ask({
+      name: debt.name,
+      action: () => this.debtService.deleteDebt(debt.id)
+    });
   }
 
   async markPaidOff(id: string): Promise<void> {

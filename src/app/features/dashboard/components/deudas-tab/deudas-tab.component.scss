@@ -66,7 +66,7 @@
 }
 
 .hero-amount {
-  font-size: 2.25rem;
+  font-size: min(2.25rem, 10vw);
   font-weight: 700;
   line-height: 1.1;
 }
@@ -182,15 +182,15 @@
 }
 
 .add-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #f3f4f6;
   border: none;
   border-radius: 8px;
-  color: #6b7280;
+  color: #4b5563;
   cursor: pointer;
 
   &:hover {
@@ -204,7 +204,7 @@
 
 .empty-msg {
   font-size: 0.85rem;
-  color: #6b7280;
+  color: #4b5563;
   text-align: center;
   margin: 16px 0;
 }
@@ -281,7 +281,7 @@
 
 .strategy-meta {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .strategy-badge {
@@ -337,7 +337,7 @@
   margin-top: 2px;
 
   &.paid-icon {
-    color: #10b981;
+    color: #047857;
   }
 }
 
@@ -379,12 +379,12 @@
 
 .debt-creditor {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .debt-meta {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .debt-rate {
@@ -403,7 +403,7 @@
 
 .debt-chevron {
   font-size: 18px;
-  color: #9ca3af;
+  color: #4b5563;
   flex-shrink: 0;
   margin-top: 4px;
   transition: transform 0.2s ease;
@@ -429,6 +429,13 @@
   gap: 12px;
   font-size: 0.8rem;
 
+  /* The label wraps, the amount stays whole */
+  > :last-child:not(.detail-label) {
+    flex-shrink: 0;
+    max-width: 60%;
+    text-align: right;
+  }
+
   &.notes {
     flex-direction: column;
     gap: 2px;
@@ -436,55 +443,16 @@
 }
 
 .detail-label {
-  color: #6b7280;
-  flex-shrink: 0;
+  color: #4b5563;
+  min-width: 0;
 }
 
 .debt-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 6px;
   margin-top: 8px;
   padding-top: 8px;
   border-top: 1px dashed #e5e7eb;
-}
-
-.action-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 10px;
-  background: #f3f4f6;
-  border: none;
-  border-radius: 8px;
-  color: #6b7280;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-
-  ion-icon {
-    font-size: 16px;
-  }
-
-  &:hover {
-    background: #e5e7eb;
-    color: #1f2937;
-  }
-
-  &.paid:hover {
-    background: #d1fae5;
-    color: #047857;
-  }
-
-  &.delete:hover {
-    background: #fee2e2;
-    color: #dc2626;
-  }
-
-  &.edit:hover {
-    background: #dbeafe;
-    color: #1d4ed8;
-  }
 }
 
 .toggle-paid {
@@ -492,7 +460,7 @@
   margin-top: 12px;
   background: none;
   border: none;
-  color: #06b6d4;
+  color: #0e7490;
   font-size: 0.8rem;
   font-weight: 600;
   cursor: pointer;
@@ -500,9 +468,10 @@
 }
 
 .link-btn {
+  min-height: 44px;
   background: none;
   border: none;
-  color: #06b6d4;
+  color: #0e7490;
   font-weight: 600;
   cursor: pointer;
   padding: 0;
@@ -528,7 +497,7 @@
 
   label {
     font-size: 0.75rem;
-    color: #6b7280;
+    color: #4b5563;
     font-weight: 600;
   }
 
@@ -575,6 +544,7 @@
 
 .form-btns {
   display: flex;
+  flex-wrap: wrap;
   gap: 10px;
   margin-top: 4px;
 }
@@ -610,7 +580,7 @@
 .btn-secondary {
   background: transparent;
   border: 1px solid #e5e7eb;
-  color: #6b7280;
+  color: #4b5563;
 
   &:hover {
     background: #f3f4f6;
@@ -639,7 +609,7 @@
   .currency-prefix {
     font-size: 1.25rem;
     font-weight: 700;
-    color: #6b7280;
+    color: #4b5563;
   }
 
   .calc-input {
@@ -659,7 +629,7 @@
 
   .calc-suffix {
     font-size: 0.85rem;
-    color: #6b7280;
+    color: #4b5563;
   }
 }
 
@@ -680,7 +650,7 @@
   font-size: 0.85rem;
 
   .calc-label {
-    color: #6b7280;
+    color: #4b5563;
     display: flex;
     align-items: center;
     gap: 4px;
@@ -719,7 +689,7 @@
 
   .calc-steps-title {
     font-size: 0.75rem;
-    color: #6b7280;
+    color: #4b5563;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -747,7 +717,7 @@
     }
 
     .step-when {
-      color: #6b7280;
+      color: #4b5563;
       font-size: 0.75rem;
     }
   }
@@ -756,7 +726,7 @@
 /* ==================== Form hints ==================== */
 .field-hint {
   font-size: 0.7rem;
-  color: #9ca3af;
+  color: #4b5563;
   margin-top: 2px;
 }
 
@@ -801,6 +771,7 @@
 }
 
 .education-toggle {
+  min-height: 44px;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -859,13 +830,13 @@
 
   ion-icon {
     font-size: 18px;
-    color: #6b7280;
+    color: #4b5563;
   }
 }
 
 .comparison-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 6rem), 1fr));
   gap: 8px;
 }
 
@@ -896,7 +867,7 @@
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .comparison-payment {
@@ -937,13 +908,13 @@
 
   ion-icon {
     font-size: 14px;
-    color: #6b7280;
+    color: #4b5563;
   }
 }
 
 .comparison-interest {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .comparison-savings {
@@ -998,7 +969,7 @@
 
   th {
     background: #f9fafb;
-    color: #6b7280;
+    color: #4b5563;
     font-weight: 600;
     font-size: 0.7rem;
     text-transform: uppercase;

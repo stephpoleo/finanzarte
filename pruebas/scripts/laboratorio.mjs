@@ -20,7 +20,7 @@ export async function montar({ raiz, sqlExtra, soloBase = false }) {
 
   // Base nueva en cada corrida
   const conexion = { host, port: +(process.env.PGPORT || 5432), user: process.env.PGUSER || 'postgres', password: process.env.PGPASSWORD };
-  const base = 'laboratorio_pruebas';
+  const base = `laboratorio_pruebas_${PUERTO}`; // una por puerto: dos recorridos pueden correr a la vez
   const admin = new pg.Client({ ...conexion, database: 'postgres' });
   await admin.connect();
   await admin.query(`drop database if exists ${base} with (force)`);
@@ -38,7 +38,7 @@ export async function montar({ raiz, sqlExtra, soloBase = false }) {
     for (const f of fs.readdirSync(migraciones).filter((f) => f.endsWith('.sql')).sort())
       await pool.query(fs.readFileSync(path.join(migraciones, f), 'utf8')).catch((e) => { throw new Error(`Falló la migración ${f}: ${e.message}`); });
 
-  const servidor = soloBase ? null : await iniciar(pool, www, PUERTO);
+  const servidor = soloBase ? null : await iniciar(pool, www, PUERTO, cabeceras(raiz));
   const resultados = [];
   const anotar = (nombre, bien, nota = '') => {
     resultados.push({ nombre, bien: !!bien, nota });
@@ -75,6 +75,13 @@ export async function montar({ raiz, sqlExtra, soloBase = false }) {
       return mal.length ? 1 : 0;
     },
   };
+}
+
+// Las mismas cabeceras de seguridad que pone Vercel, para notar si alguna rompe la app.
+function cabeceras(raiz) {
+  const f = path.join(raiz, 'vercel.json');
+  const reglas = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')).headers || [] : [];
+  return Object.fromEntries(reglas.filter((r) => r.source === '/(.*)').flatMap((r) => r.headers.map((h) => [h.key, h.value])));
 }
 
 export const hasta = async (fn, ms = 7000) => {

@@ -1,7 +1,7 @@
 <main class="main-content">
   @if (showDebtPriorityBanner) {
     <div class="debt-priority-banner">
-      <ion-icon name="flame-outline"></ion-icon>
+      <ion-icon aria-hidden="true" name="flame-outline"></ion-icon>
       <div class="banner-text">
         <strong>Considera pagar deudas primero.</strong>
         Tu deuda promedio cuesta {{ debtsWeightedRate | number:'1.1-1' }}% anual; tu inversión esperada
@@ -13,7 +13,7 @@
 
   <div class="hero-card amber">
     <div class="hero-header">
-      <div class="hero-icon"><ion-icon name="leaf-outline"></ion-icon></div>
+      <div class="hero-icon"><ion-icon aria-hidden="true" name="leaf-outline"></ion-icon></div>
       <div>
         <h3>Ahorros</h3>
         <p>Corto y largo plazo</p>
@@ -27,7 +27,7 @@
         <div class="hero-box full">
           <span class="box-label">Ahorro Recomendado</span>
           <span class="box-value">{{ savingsRecommendedAmount | currencyMxn }}/mes</span>
-          <span class="box-hint">100% para Largo Plazo</span>
+          <span class="box-hint">{{ paycheck.monthlySaving() > 0 ? 'Incluye lo que ya apartas para tus metas' : '100% para Largo Plazo' }}</span>
         </div>
       } @else {
         <!-- With short-term goals: show split -->
@@ -62,7 +62,7 @@
       </div>
       <span class="stat-hint">
         @if (ltCurrentLevel) {
-          <ion-icon name="checkmark-circle-outline"></ion-icon> Nivel: {{ ltCurrentLevel.name }}
+          <ion-icon aria-hidden="true" name="checkmark-circle-outline"></ion-icon> Nivel: {{ ltCurrentLevel.name }}
         } @else {
           Comienza tu camino a la libertad
         }
@@ -71,7 +71,7 @@
 
     <div class="hero-grid">
       <div class="hero-box">
-        <span class="box-label">Ingreso Pasivo Mensual</span>
+        <span class="box-label">Ingreso pasivo al mes</span>
         <span class="box-value">{{ ltMonthlyPassiveIncome | currencyMxn }}</span>
         <span class="box-hint">Emergencia + Inversiones</span>
       </div>
@@ -89,12 +89,20 @@
     </div>
   </div>
 
+  <a class="page-link goals-link" routerLink="/savings">
+    <span>
+      Metas de ahorro
+      <span>Registra depósitos, por tu cuenta o en pareja</span>
+    </span>
+    <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+  </a>
+
   <!-- Short-Term Goals Section -->
   <div class="card short-term-card">
     <div class="card-header-row">
       <h3 class="card-title">Metas a Corto Plazo</h3>
-      <button class="add-btn" (click)="toggleShortTermForm()">
-        <ion-icon [name]="showShortTermForm ? 'close-outline' : 'add-outline'"></ion-icon>
+      <button class="add-btn" aria-label="Agregar meta" (click)="toggleShortTermForm()">
+        <ion-icon aria-hidden="true" [name]="showShortTermForm ? 'close-outline' : 'add-outline'"></ion-icon>
       </button>
     </div>
     <p class="section-hint">Ahorro para metas en los próximos 2 años</p>
@@ -104,16 +112,16 @@
       <div class="short-term-form">
         <div class="form-field">
           <label>Nombre</label>
-          <input type="text" [(ngModel)]="newShortTermGoal.name" placeholder="Ej: Vacaciones"/>
+          <input aria-label="Nombre" type="text" [(ngModel)]="newShortTermGoal.name" placeholder="Ej: Vacaciones"/>
         </div>
         <div class="form-grid-2">
           <div class="form-field">
             <label>Meta</label>
-            <input appAmountInput [(ngModel)]="newShortTermGoal.target_amount" placeholder="0"/>
+            <input aria-label="Meta" appAmountInput [(ngModel)]="newShortTermGoal.target_amount" placeholder="0"/>
           </div>
           <div class="form-field">
             <label>Fecha límite</label>
-            <input type="date" [(ngModel)]="newShortTermGoal.deadline"
+            <input aria-label="Fecha límite" type="date" [(ngModel)]="newShortTermGoal.deadline"
                    [min]="getMinDeadline()" [max]="getMaxDeadline()"/>
           </div>
         </div>
@@ -123,8 +131,8 @@
             @for (icon of shortTermGoalIcons; track icon.value) {
               <button class="icon-option"
                       [class.selected]="newShortTermGoal.icon === icon.value"
-                      (click)="newShortTermGoal.icon = icon.value">
-                <ion-icon [name]="icon.value"></ion-icon>
+                      [attr.aria-label]="'Ícono ' + icon.label" [attr.aria-pressed]="newShortTermGoal.icon === icon.value" (click)="newShortTermGoal.icon = icon.value">
+                <ion-icon aria-hidden="true" [name]="icon.value"></ion-icon>
               </button>
             }
           </div>
@@ -136,7 +144,7 @@
               <button class="color-option"
                       [class.selected]="newShortTermGoal.color === color"
                       [style.background]="color"
-                      (click)="newShortTermGoal.color = color">
+                      [attr.aria-label]="'Color ' + ($index + 1)" [attr.aria-pressed]="newShortTermGoal.color === color" (click)="newShortTermGoal.color = color">
               </button>
             }
           </div>
@@ -156,26 +164,32 @@
             <!-- Edit Form -->
             <div class="goal-edit-form">
               <div class="form-row">
-                <input type="text" [(ngModel)]="editShortTermGoal.name"/>
-                <input appAmountInput [(ngModel)]="editShortTermGoal.target_amount"/>
+                <input type="text" aria-label="Nombre" [(ngModel)]="editShortTermGoal.name"/>
+                <input appAmountInput aria-label="Meta" [(ngModel)]="editShortTermGoal.target_amount"/>
               </div>
               <div class="form-row">
                 <div class="form-field compact">
                   <label>Ahorrado</label>
-                  <input appAmountInput [(ngModel)]="editShortTermGoal.current_amount"/>
+                  <input aria-label="Ahorrado" appAmountInput [(ngModel)]="editShortTermGoal.current_amount"/>
                 </div>
                 <div class="form-field compact">
                   <label>Fecha</label>
-                  <input type="date" [(ngModel)]="editShortTermGoal.deadline"
+                  <input aria-label="Fecha" type="date" [(ngModel)]="editShortTermGoal.deadline"
                          [min]="getMinDeadline()" [max]="getMaxDeadline()"/>
                 </div>
               </div>
+              <div class="form-row">
+                <div class="form-field compact">
+                  <label>Apartar al mes</label>
+                  <input aria-label="Apartar al mes" appAmountInput [(ngModel)]="editShortTermGoal.monthly_contribution"/>
+                </div>
+              </div>
               <div class="form-btns-inline">
-                <button class="btn-save" (click)="saveShortTermEdit()">
-                  <ion-icon name="checkmark-outline"></ion-icon>
+                <button class="btn-save" aria-label="Guardar" (click)="saveShortTermEdit()">
+                  <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
                 </button>
-                <button class="btn-cancel" (click)="cancelShortTermEdit()">
-                  <ion-icon name="close-outline"></ion-icon>
+                <button class="btn-cancel" aria-label="Cancelar" (click)="cancelShortTermEdit()">
+                  <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
                 </button>
               </div>
             </div>
@@ -184,18 +198,18 @@
             <div class="goal-card" [style.border-left-color]="goal.color">
               <div class="goal-header">
                 <div class="goal-icon" [style.background]="goal.color">
-                  <ion-icon [name]="goal.icon"></ion-icon>
+                  <ion-icon aria-hidden="true" [name]="goal.icon"></ion-icon>
                 </div>
                 <div class="goal-info">
                   <span class="goal-name">{{ goal.name }}</span>
                   <span class="goal-deadline">{{ formatDeadline(goal.deadline) }} · {{ getMonthsRemaining(goal) }} meses</span>
                 </div>
-                <div class="goal-actions">
-                  <button class="action-btn" (click)="startEditShortTermGoal(goal)">
-                    <ion-icon name="create-outline"></ion-icon>
+                <div class="row-actions">
+                  <button type="button" class="row-action" (click)="startEditShortTermGoal(goal)" [attr.aria-label]="'Editar ' + goal.name">
+                    <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                   </button>
-                  <button class="action-btn delete" (click)="deleteShortTermGoal(goal.id)">
-                    <ion-icon name="trash-outline"></ion-icon>
+                  <button type="button" class="row-action danger" (click)="deleteShortTermGoal(goal)" [attr.aria-label]="'Borrar ' + goal.name">
+                    <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                   </button>
                 </div>
               </div>
@@ -234,7 +248,7 @@
           <span class="summary-value">{{ shortTermGoalSvc.totalTargeted() | currencyMxn }}</span>
         </div>
         <div class="summary-row highlight">
-          <span>Aporte mensual necesario</span>
+          <span>Apartas al mes</span>
           <span class="summary-value">{{ shortTermGoalSvc.totalMonthlyContribution() | currencyMxn }}</span>
         </div>
       </div>
@@ -247,9 +261,9 @@
 
   <!-- Withdrawal Rule Tips (Collapsible) -->
   <div class="card tips collapsible lt-rule-tips" [class.expanded]="ltRuleTipsExpanded">
-    <div class="tips-header" (click)="toggleLtRuleTips()">
+    <div class="tips-header" role="button" tabindex="0" (click)="toggleLtRuleTips()" (keydown.enter)="toggleLtRuleTips()">
       <h3>La Regla del {{ ltWithdrawalRate }}%</h3>
-      <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
+      <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
     </div>
     @if (ltRuleTipsExpanded) {
       <div class="tips-content">
@@ -274,7 +288,7 @@
   <div class="card lt-config-card">
     <div class="lt-config-header">
       <h3 class="card-title">Simulador de Largo Plazo</h3>
-      <button class="help-toggle" (click)="showLtConfigHelp = !showLtConfigHelp">?</button>
+      <button class="help-toggle" aria-label="Ayuda" [attr.aria-expanded]="showLtConfigHelp" (click)="showLtConfigHelp = !showLtConfigHelp">?</button>
     </div>
 
     @if (showLtConfigHelp) {
@@ -308,8 +322,8 @@
         <span class="sim-label">Emergencia ({{ emergencyFundRate | number:'1.0-0' }}%)</span>
         <span class="sim-value">{{ emergencyCurrentSavings | currencyMxn }}</span>
       </div>
-      <div class="sim-row clickable" (click)="onInversionesClick()">
-        <span class="sim-label">Invertido <ion-icon name="open-outline"></ion-icon></span>
+      <div class="sim-row clickable" role="button" tabindex="0" (click)="onInversionesClick()" (keydown.enter)="onInversionesClick()">
+        <span class="sim-label">Invertido <ion-icon aria-hidden="true" name="open-outline"></ion-icon></span>
         <span class="sim-value">{{ ltCurrentSavings | currencyMxn }}</span>
       </div>
       <div class="sim-row">
@@ -319,7 +333,7 @@
       <div class="sim-row editable">
         <span class="sim-label">Tasa de retiro</span>
         <div class="sim-input-wrap">
-          <input type="number" [(ngModel)]="ltWithdrawalRate" min="1" max="10"/>
+          <input type="number" aria-label="Tasa de retiro" [(ngModel)]="ltWithdrawalRate" min="1" max="10"/>
           <span>%</span>
         </div>
       </div>
@@ -335,7 +349,7 @@
           <div class="level-header">
             <div class="level-left">
               <div class="level-icon" [class]="level.bgClass">
-                <ion-icon [name]="level.icon"></ion-icon>
+                <ion-icon aria-hidden="true" [name]="level.icon"></ion-icon>
               </div>
               <div>
                 <span class="level-name" [class]="level.color">{{ level.name }}</span>
@@ -344,7 +358,7 @@
               </div>
             </div>
             @if (isLevelCompleted(level)) {
-              <ion-icon name="checkmark-circle" class="level-check"></ion-icon>
+              <ion-icon aria-hidden="true" name="checkmark-circle" class="level-check"></ion-icon>
             }
           </div>
           <div class="level-target">
@@ -356,7 +370,7 @@
           </div>
           @if (!isLevelCompleted(level) && isYearsValid(getYearsToLevel(level))) {
             <div class="level-time">
-              <ion-icon name="time-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="time-outline"></ion-icon>
               <strong>{{ getYearsToLevel(level) | number:'1.1-1' }} años</strong> para alcanzar
             </div>
           }

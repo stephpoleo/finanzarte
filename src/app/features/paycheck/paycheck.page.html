@@ -1,0 +1,272 @@
+<ion-header class="ion-no-border">
+  <ion-toolbar class="page-toolbar">
+    <div class="page-top">
+      <button type="button" class="row-action" aria-label="Volver al inicio" (click)="goBack()">
+        <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
+      </button>
+      <div>
+        <h1>{{ paycheck.ready() && !firstSteps() ? paycheck.labels().title : 'Tu dinero' }}</h1>
+        <p>Lo que queda después de tus pagos y tu ahorro</p>
+      </div>
+    </div>
+  </ion-toolbar>
+</ion-header>
+
+<ion-content>
+  <ion-refresher slot="fixed" (ionRefresh)="handleRefresh($event)">
+    <ion-refresher-content></ion-refresher-content>
+  </ion-refresher>
+
+  <main class="page-cards">
+    @if (loading()) {
+      <p class="card-note" role="status">Cargando tu dinero…</p>
+    } @else if (!paycheck.ready()) {
+      <section class="page-card" role="alert">
+        <h2>No pudimos cargar tus cuentas</h2>
+        <p class="card-note">Revisa tu conexión. No mostramos cuentas a medias.</p>
+        <button type="button" class="primary-btn" (click)="load()">Reintentar</button>
+      </section>
+    } @else if (firstSteps()) {
+      <app-first-steps (skipped)="goBack()" (finished)="firstSteps.set(false)" />
+    } @else {
+      <section class="page-card result" [class.short]="paycheck.free() < 0" aria-labelledby="free-title">
+        @if (editing() === 'schedule') {
+          <app-pay-schedule [source]="paycheck.main()" (saved)="scheduleSaved()" (cancelled)="editing.set('')" />
+        } @else {
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="wallet-outline"></ion-icon></span>
+            <h2 id="free-title">{{ paycheck.free() < 0 ? 'Te faltan' : 'Disponible' }}</h2>
+          </div>
+          <p class="card-amount free-amount" aria-live="polite">{{ (paycheck.free() < 0 ? -paycheck.free() : paycheck.free()) | currencyMxn }}</p>
+          <p class="until">{{ paycheck.labels().until }}</p>
+          @if (paycheck.free() < 0) {
+            <p class="card-note">Tus pagos son más de lo que cobras en estos días.{{ paycheck.savingsGoal() > 0 ? ' Esta vez no alcanza para tu ahorro.' : '' }}</p>
+          } @else {
+            @if (paycheck.savingsSetAside() < paycheck.savingsGoal()) {
+              <p class="card-note savings-note">Tus pagos están cubiertos. Para tu ahorro alcanzan {{ paycheck.savingsSetAside() | currencyMxn }} de {{ paycheck.savingsGoal() | currencyMxn }}.</p>
+            } @else if (paycheck.savingsGoal() > 0) {
+              <p class="card-note savings-note">Ya restamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro.</p>
+            }
+            @if (!paycheck.committed()) {
+              <p class="card-note">Aún no anotas gastos. Agrega los más grandes en "Ver por qué".</p>
+            }
+          }
+
+          <div class="income-line">
+            <span>{{ paycheck.correction() ? 'Esta vez cobraste' : isVariable() ? 'Cobras al menos' : 'Cobras' }} <strong>{{ paycheck.income() | currencyMxn }}</strong></span>
+            <button type="button" class="row-action" aria-label="Cambiar lo que cobras" [attr.aria-expanded]="editing() === 'payment'" (click)="editPayment()">{{ editing() ? 'Cerrar' : 'Cambiar' }}</button>
+          </div>
+
+          @if (!paycheck.correction() && paycheck.otherIncome() > 0) {
+            <p class="card-note">Incluye {{ paycheck.otherIncome() | currencyMxn }}, la parte de tus otros ingresos para estos días.</p>
+          }
+
+          @if (editing() === 'payment') {
+            <form class="payment-form" (ngSubmit)="savePayment()">
+              <label class="field">
+                <span>Si este pago fue distinto, ¿de cuánto fue?</span>
+                <input appAmountInput name="income" [(ngModel)]="typedIncome" />
+              </label>
+              <button type="submit" class="primary-btn" [disabled]="saving()">Usar solo esta vez</button>
+              @if (paycheck.correction()) {
+                <button type="button" class="text-btn" [disabled]="saving()" (click)="useUsualPayment()">Volver a {{ paycheck.usualIncome() | currencyMxn }}</button>
+              }
+              <button type="button" class="text-btn" (click)="editing.set('schedule')">Cambiar cómo cobro siempre</button>
+            </form>
+          }
+
+          <button type="button" class="secondary-btn why" [class.open]="showWhy()" [attr.aria-expanded]="showWhy()" (click)="showWhy.set(!showWhy())">
+            {{ showWhy() ? 'Ocultar' : 'Ver por qué' }}
+            <ion-icon aria-hidden="true" name="chevron-down-outline"></ion-icon>
+          </button>
+
+          @if (showWhy()) {
+            <div class="why-detail">
+              <p class="why-title">Apartamos {{ paycheck.committed() | currencyMxn }} para tus pagos</p>
+              <ul>
+                @for (item of dueNow(); track item.expense.id) {
+                  <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }"></ng-container>
+                }
+                @if (paycheck.debtPayment() > 0) {
+                  <li>
+                    <div class="item-main">
+                      <div class="item-info">
+                        <span class="item-name">Tus deudas</span>
+                        <span class="item-detail">El pago mínimo. {{ partLabel() }}</span>
+                      </div>
+                      <span class="item-amount">{{ paycheck.debtPayment() | currencyMxn }}</span>
+                    </div>
+                  </li>
+                }
+              </ul>
+
+              @if (dueLater().length) {
+                <button type="button" class="text-btn" [attr.aria-expanded]="showOthers()" (click)="showOthers.set(!showOthers())">
+                  {{ showOthers() ? 'Ocultar' : 'Ver' }} lo de la otra quincena ({{ dueLater().length }})
+                </button>
+                @if (showOthers()) {
+                  <ul>
+                    @for (item of dueLater(); track item.expense.id) {
+                      <ng-container [ngTemplateOutlet]="row" [ngTemplateOutletContext]="{ $implicit: item }"></ng-container>
+                    }
+                  </ul>
+                }
+              }
+
+              @if (addingExpense()) {
+                <app-quick-expense (added)="addingExpense.set(false)" />
+                <button type="button" class="text-btn" (click)="addingExpense.set(false)">Cancelar</button>
+              } @else {
+                <button type="button" class="secondary-btn" (click)="addingExpense.set(true)">Falta un gasto</button>
+              }
+
+              @if (paycheck.savings().length) {
+                <p class="why-title">Apartamos {{ paycheck.savingsSetAside() | currencyMxn }} para tu ahorro</p>
+                <p class="card-note">La app no mueve tu dinero: guárdalo en cuanto cobres.</p>
+                @if (paycheck.savedAsExpense() > 0) {
+                  <p class="card-note">Ya anotaste {{ paycheck.savedAsExpense() | currencyMxn }} de ahorro al mes en tus gastos. No lo restamos dos veces.</p>
+                }
+                <ul class="savings-list">
+                  @for (goal of paycheck.savings(); track goal.id) {
+                    <li>
+                      <div class="item-main">
+                        <div class="item-info">
+                          <span class="item-name">{{ goal.name }}</span>
+                          @if (goal.shared) {
+                            <span class="item-detail">En pareja, {{ goal.goalMonthly | currencyMxn }} al mes entre los dos.</span>
+                          }
+                          <span class="item-detail">
+                            @if (goal.monthly > 0) {
+                              {{ goal.shared ? 'Tu parte: ' : '' }}{{ goal.monthly | currencyMxn }} al mes. {{ partLabel() }}
+                            } @else {
+                              Aún sin monto al mes
+                            }
+                          </span>
+                        </div>
+                        <span class="item-amount">{{ goal.mine | currencyMxn }}</span>
+                        <button type="button" class="row-action" [attr.aria-expanded]="editingSavingId() === goal.id"
+                          [attr.aria-label]="'Cambiar cuánto apartas para ' + goal.name" (click)="toggleSaving(goal)">{{ editingSavingId() === goal.id ? 'Cerrar' : 'Cambiar' }}</button>
+                      </div>
+                      @if (editingSavingId() === goal.id) {
+                        <form class="item-edit" (ngSubmit)="saveSaving(goal)">
+                          <label class="field">
+                            <span>{{ goal.shared ? '¿Cuánto apartan al mes entre los dos?' : '¿Cuánto apartas al mes?' }}</span>
+                            <input appAmountInput name="saving" [(ngModel)]="typedSaving" />
+                          </label>
+                          <button type="submit" class="primary-btn" [disabled]="saving()">Guardar</button>
+                        </form>
+                      }
+                    </li>
+                  }
+                </ul>
+              }
+            </div>
+          }
+        }
+      </section>
+
+      @if (household.partner()) {
+        <section class="page-card indigo settle" aria-labelledby="settle-title">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="people-outline"></ion-icon></span>
+            <h2 id="settle-title">Entre ustedes</h2>
+          </div>
+
+          <div aria-live="polite">
+            @if (paycheck.balance() > 0) {
+              <p class="settle-text">{{ paycheck.totalSent() > 0 ? 'Aún le pasas' : 'Este mes le pasas' }} a {{ partnerName() }}</p>
+              <p class="card-amount">{{ paycheck.balance() | currencyMxn }}</p>
+            } @else if (paycheck.balance() < 0) {
+              <p class="settle-text">{{ partnerName() }} {{ paycheck.totalReceived() > 0 ? 'aún te pasa' : 'te pasa este mes' }}</p>
+              <p class="card-amount">{{ -paycheck.balance() | currencyMxn }}</p>
+            } @else {
+              <p class="settle-even">{{ paycheck.sharedTotal() > 0 ? 'Están a mano' : 'No hay gastos compartidos' }}</p>
+            }
+          </div>
+
+          @if (paycheck.sharedTotal() > 0) {
+            <p class="card-note">
+              Comparten {{ paycheck.sharedTotal() | currencyMxn }} al mes y te tocan {{ paycheck.mySharedPart() | currencyMxn }}.
+              Tú pagas {{ paycheck.sharedPaidByMe() | currencyMxn }} y {{ partnerName() }}, {{ paycheck.sharedPaidByPartner() | currencyMxn }}.
+            </p>
+            @if (partnerHasNoIncome()) {
+              <p class="card-note"><strong>{{ partnerName() }} aún no registra su ingreso</strong>, por eso te toca todo.</p>
+            }
+          } @else {
+            <p class="card-note">Marca un gasto como compartido en Gastos para dividirlo.</p>
+          }
+          @if (paycheck.totalSent() > 0) {
+            <p class="card-note">Ya le pasaste {{ paycheck.totalSent() | currencyMxn }}.</p>
+          }
+          @if (paycheck.totalReceived() > 0) {
+            <p class="card-note">{{ partnerName() }} marcó que ya te pasó {{ paycheck.totalReceived() | currencyMxn }}.</p>
+          }
+
+          @if (paycheck.balance() > 0) {
+            <button type="button" class="primary-btn indigo-btn" [disabled]="saving()" (click)="markAsPassed()">Ya le pasé</button>
+          }
+          @if (paycheck.totalSent() > 0) {
+            <button type="button" class="text-btn" [disabled]="saving()" (click)="undoPassed()">Deshacer "Ya le pasé"</button>
+          }
+        </section>
+      }
+
+      @if (!paycheck.savesSomething() && paycheck.free() > 0) {
+        <button type="button" class="page-link invite start-saving" (click)="startSaving()">
+          @if (paycheck.savings().length) {
+            <span>¿Cuánto quieres ahorrar al mes?<span>Ponle un monto a tu meta y lo restamos primero.</span></span>
+          } @else {
+            <span>¿Quieres ahorrar una parte?<span>Crea una meta y la restamos primero. Es opcional.</span></span>
+          }
+          <ion-icon aria-hidden="true" name="leaf-outline"></ion-icon>
+        </button>
+      }
+
+      @if (!household.partner()) {
+        <button type="button" class="page-link invite" (click)="goToSettings()">
+          <span>¿Compartes gastos con tu pareja?<span>Es opcional. Invítala desde Ajustes.</span></span>
+          <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
+        </button>
+      }
+    }
+  </main>
+</ion-content>
+
+<ng-template #row let-item>
+  <li>
+    <div class="item-main">
+      <div class="item-info">
+        <span class="item-name">{{ item.expense.name }}</span>
+        @if (item.shared) {
+          <span class="item-detail">
+            Compartido, {{ item.expense.amount | currencyMxn }} al mes. {{ item.paidByMe ? 'Lo pagas tú' : 'Lo paga ' + partnerName() }}.
+          </span>
+        }
+        @if (partLabel() && (!paycheck.cycle().half || (item.expense.pay_period ?? 'both') === 'both')) {
+          <span class="item-detail">{{ partLabel() }}</span>
+        }
+      </div>
+      <span class="item-amount">{{ (item.mine || item.monthly) | currencyMxn }}</span>
+      @if (item.own && (item.shared || paycheck.cycle().half)) {
+        <button type="button" class="row-action" [attr.aria-expanded]="editingId() === item.expense.id"
+          [attr.aria-label]="'Cambiar cómo se paga ' + item.expense.name" (click)="toggleEditing(item)">{{ editingId() === item.expense.id ? 'Cerrar' : 'Cambiar' }}</button>
+      }
+    </div>
+    @if (editingId() === item.expense.id) {
+      <div class="item-edit">
+        @if (paycheck.cycle().half) {
+        <p class="field-label" [id]="'when-' + item.expense.id">¿Cuándo se paga?</p>
+        <app-pay-period-picker [labelledBy]="'when-' + item.expense.id" [value]="item.expense.pay_period ?? 'both'"
+          [disabled]="saving()" (valueChange)="setPeriod(item, $event)" />
+        }
+        @if (item.shared) {
+          <p class="field-label" [id]="'payer-' + item.expense.id">¿Quién lo paga?</p>
+          <div class="segmented" role="group" [attr.aria-labelledby]="'payer-' + item.expense.id">
+            <button type="button" [class.active]="item.paidByMe" [attr.aria-pressed]="item.paidByMe" [disabled]="saving()" (click)="setPaidByMe(item, true)">Yo</button>
+            <button type="button" [class.active]="!item.paidByMe" [attr.aria-pressed]="!item.paidByMe" [disabled]="saving()" (click)="setPaidByMe(item, false)">{{ partnerName() }}</button>
+          </div>
+        }
+      </div>
+    }
+  </li>
+</ng-template>

@@ -75,7 +75,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
         </ion-card-header>
         <ion-card-content>
           <ion-item lines="none" class="salary-input-item">
-            <ion-label position="stacked">Ingresa tu salario bruto</ion-label>
+            <ion-label position="stacked">Tu salario bruto</ion-label>
             <ion-input
               type="number"
               [(ngModel)]="grossSalary"
@@ -94,7 +94,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
             @if (isSaving()) {
               <ion-spinner name="crescent"></ion-spinner>
             } @else {
-              <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>
+              <ion-icon aria-hidden="true" name="checkmark-circle-outline" slot="start"></ion-icon>
               Guardar Salario
             }
           </ion-button>
@@ -106,7 +106,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
         <ion-card class="breakdown-card">
           <ion-card-header>
             <ion-card-title>
-              <ion-icon name="calculator-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="calculator-outline"></ion-icon>
               Desglose de Impuestos
             </ion-card-title>
           </ion-card-header>
@@ -177,7 +177,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
         <ion-card class="info-card">
           <ion-card-content>
             <div class="info-content">
-              <ion-icon name="information-circle-outline" color="primary"></ion-icon>
+              <ion-icon aria-hidden="true" name="information-circle-outline" color="primary"></ion-icon>
               <div>
                 <p><strong>Nota:</strong> Este cálculo es una estimación basada en las tablas oficiales del SAT para {{ taxYear }}. El cálculo real puede variar según tu situación fiscal específica, deducciones personales y otros factores.</p>
               </div>
@@ -188,6 +188,19 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
     </ion-content>
   `,
   styles: [`
+    /* Full text: Ionic cuts long labels with dots */
+    ion-title {
+      font-size: min(1.25rem, 5.5vw);
+    }
+
+    ion-item {
+      --min-height: 48px;
+    }
+
+    ion-label {
+      white-space: normal;
+    }
+
     .salary-input-item {
       --background: var(--ion-color-light);
       --border-radius: 12px;
@@ -233,7 +246,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
 
     .item-note {
       font-size: 0.75rem;
-      color: var(--ion-color-medium);
+      color: #4b5563;
       margin-top: 2px;
     }
 
@@ -257,7 +270,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
 
     .rate {
       font-weight: 600;
-      color: var(--ion-color-medium);
+      color: #4b5563;
     }
 
     .divider {
@@ -293,7 +306,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
     .info-content p {
       margin: 0;
       font-size: 0.875rem;
-      color: var(--ion-color-medium);
+      color: #4b5563;
     }
   `]
 })

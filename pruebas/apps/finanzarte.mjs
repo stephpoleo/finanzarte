@@ -30,6 +30,7 @@ async function persona(nombre, correo) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
+  p.on('console', (m) => { if (/content security policy/i.test(m.text())) erroresJs.push(`${nombre}: ${m.text().slice(0, 200)}`); });
   const texto = () => p.innerText('body');
   const yo = {
     nombre, correo, p, texto,
@@ -44,6 +45,9 @@ async function persona(nombre, correo) {
       await p.locator('ion-button.submit-button').click();
       const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
       yo.token = s?.access_token; yo.id = s?.user?.id;
+      // Al entrar por primera vez, el inicio lleva a las tres preguntas de la quincena.
+      await yo.abrir('/dashboard');
+      await p.waitForURL((u) => u.pathname === '/quincena');
       await yo.abrir('/dashboard');
       return yo.token && p.url().includes('/dashboard');
     },
@@ -108,7 +112,7 @@ try {
   await beto.foto('1-tablero-con-invitacion');
   await paso('Beto acepta la invitación', async () => {
     await beto.abrir('/settings');
-    await beto.p.locator('.invitation-actions ion-button').first().click();
+    await beto.p.locator('.invitation-actions ion-button', { hasText: 'Aceptar' }).click();
     return hasta(async () => (await api(beto.token, 'GET', 'household_members?select=*')).datos.length === 2);
   });
   await paso('Cada quien ve el nombre de su pareja', async () => {
@@ -179,8 +183,98 @@ try {
     return hasta(() => ana.p.locator('app-expense-form ion-toggle').last().isVisible(), 4000);
   });
 
+  // 500 personales + 60% de 11,000 compartidos. Las listas suman 10,500 con precios completos.
+  await paso('El inicio explica por qué el total no es la suma de las listas', async () => {
+    await ana.abrir('/dashboard');
+    await ana.ve('Tu parte de lo compartido');
+    const total = await ana.p.locator('.expense-card .expense-amount').innerText();
+    const desglose = await ana.p.locator('.expense-breakdown').innerText();
+    await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).click();
+    await ana.foto('5-desglose-de-gastos');
+    const fijos = await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).innerText();
+    return total.includes('7,100') && ['$500', '6,600', '60% de', '11,000', 'no coinciden'].every((t) => desglose.includes(t))
+      && fijos.includes('10,500') && (await ana.ve('Te toca $6,000'));
+  });
+  await paso('Borrar un gasto pide confirmación, y cancelar lo conserva', async () => {
+    await pool.query(`insert into expenses (user_id, name, amount, type, category) values ($1, 'Por borrar', 10, 'fixed', 'other')`, [ana.id]);
+    const existe = async () => (await gastos()).some((g) => g.name === 'Por borrar');
+    await ana.abrir('/dashboard');
+    await ana.p.locator('.expense-section-hdr', { hasText: 'Gastos Fijos' }).click();
+    const responder = async (texto) => {
+      await ana.p.getByLabel('Borrar Por borrar').click();
+      await ana.p.locator('ion-alert button', { hasText: texto }).click();
+      await ana.p.locator('ion-alert').waitFor({ state: 'detached' });
+    };
+    await responder('Cancelar');
+    await ana.p.waitForTimeout(500);
+    if (!(await existe())) return false;
+    await responder('Borrar');
+    return hasta(async () => !(await existe()));
+  });
+  // Gastos y Metas se abren con los botones del inicio, no escribiendo la dirección.
+  const fila = (nombre) => ana.p.locator('app-expenses li', { hasText: nombre });
+  await paso('Del inicio se llega a Gastos, que muestra el total y lo que te toca', async () => {
+    await ana.abrir('/dashboard');
+    await ana.p.locator('a', { hasText: 'Ver todos mis gastos' }).click();
+    await ana.p.waitForURL((u) => u.pathname === '/expenses');
+    await hasta(async () => (await ana.p.locator('app-expenses .card-note').count()) > 0);
+    await ana.p.waitForTimeout(600);
+    await ana.foto('7-gastos');
+    const t = await ana.p.locator('app-expenses .page-card').innerText();
+    return ['10,500', '6,500', 'Te toca $6,000'].every((x) => t.includes(x));
+  });
+  await paso('Recargar Gastos conserva lo que te toca', async () => {
+    await ana.abrir('/expenses');
+    return ana.ve('Te toca $6,000');
+  });
+  await paso('En Gastos, dejar de compartir y volver a compartir cambia solo ese gasto', async () => {
+    const boton = ana.p.getByLabel('Compartir Renta con tu pareja');
+    await boton.click();
+    if (!(await hasta(async () => (await compartidos()) === 'Luz'))) return false;
+    await boton.click();
+    return hasta(async () => (await compartidos()) === 'Luz, Renta');
+  });
+  await paso('En Gastos, borrar pide confirmación y el inicio queda al día', async () => {
+    await pool.query(`insert into expenses (user_id, name, amount, type, category) values ($1, 'Por borrar', 900, 'fixed', 'other')`, [ana.id]);
+    const guardado = async () => Number((await pool.query(`select emergency_monthly_expenses e from user_settings where user_id = $1`, [ana.id])).rows[0]?.e);
+    await ana.abrir('/dashboard');
+    await ana.ve('8,000');
+    await ana.p.locator('a', { hasText: 'Ver todos mis gastos' }).click();
+    await ana.p.getByLabel('Borrar Por borrar').click();
+    await ana.p.locator('ion-alert button', { hasText: 'Cancelar' }).click();
+    await ana.p.locator('ion-alert').waitFor({ state: 'detached' });
+    if (!(await fila('Por borrar').count())) return false;
+    await ana.p.getByLabel('Borrar Por borrar').click();
+    await ana.p.locator('ion-alert button', { hasText: 'Borrar' }).click();
+    await fila('Por borrar').waitFor({ state: 'detached' });
+    await ana.p.locator('app-expenses').getByLabel('Volver al inicio').click();
+    await ana.p.waitForURL((u) => u.pathname === '/dashboard');
+    return (await hasta(async () => (await ana.p.locator('.expense-card .expense-amount').innerText()).includes('7,100')))
+      && hasta(async () => (await guardado()) === 7100);
+  });
+  await paso('Del inicio se llega a Metas, y una meta en pareja la ven los dos', async () => {
+    await ana.abrir('/dashboard');
+    await ana.p.locator('.nav-tab', { hasText: 'Ahorros' }).click();
+    await ana.p.locator('a.goals-link').click();
+    await ana.p.waitForURL((u) => u.pathname === '/savings');
+    await ana.p.getByRole('button', { name: 'Crear meta en pareja' }).click();
+    await ana.p.waitForURL((u) => u.pathname === '/savings/add');
+    await ana.p.reload(); // recargar aquí no debe volverla personal
+    await ana.p.waitForLoadState('networkidle');
+    const f = ana.p.locator('app-goal-form').last();
+    await f.locator('ion-input[type="text"] input').fill('Viaje a la playa');
+    await f.locator('ion-input[type="number"] input').first().fill('20000');
+    await f.locator('ion-toolbar ion-button').last().click();
+    if (!(await hasta(async () => (await pool.query(`select 1 from savings_goals where name = 'Viaje a la playa' and household_id = $1`, [hogarId])).rows.length === 1))) return false;
+    await api(ana.token, 'POST', 'savings_goals', { user_id: ana.id, name: 'Sorpresa de Ana', target_amount: 1000 });
+    await beto.abrir('/savings');
+    const veBeto = await beto.ve('Viaje a la playa');
+    await beto.foto('8-metas');
+    await ana.abrir('/savings');
+    return veBeto && !(await beto.texto()).includes('Sorpresa de Ana') && (await ana.ve('Viaje a la playa')) && (await ana.ve('Sorpresa de Ana'));
+  });
   await paso('Reparto proporcional: 6,600 y 4,400', async () => (await ana.miParte()).includes('6,600') && (await beto.miParte()).includes('4,400'));
-  await ana.foto('5-reparto');
+  await ana.foto('6-reparto');
   await paso('Reparto 50/50: 5,500 para cada quien', async () => {
     await ana.p.getByText('50/50', { exact: true }).first().click();
     await ana.ve('5,500');
@@ -203,6 +297,27 @@ try {
     const resumen = await api(extra.token, 'POST', 'rpc/get_household_income_summary', { p_household_id: hogar });
     return !entra.ok && !resumen.ok;
   });
+  const saldo = async (id) => (await pool.query('select current_amount from savings_goals where id = $1', [id])).rows[0].current_amount;
+  const crearMeta = async (yo, hogar) => (await api(yo.token, 'POST', 'savings_goals', { user_id: yo.id, name: 'Viaje', target_amount: 1000, household_id: hogar })).datos;
+  await paso('Metas: la pareja aporta a la meta común, pero no se queda con ella', async () => {
+    const [meta] = await crearMeta(ana, hogarId);
+    await api(beto.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: beto.id, amount: 50 });
+    await api(beto.token, 'PATCH', 'savings_goals?id=eq.' + meta.id, { user_id: beto.id, household_id: null });
+    const fila = (await pool.query('select * from savings_goals where id = $1', [meta.id])).rows[0];
+    return fila.current_amount === 50 && fila.user_id === ana.id && fila.household_id === hogarId;
+  });
+  await paso('Metas: una extraña no cambia saldos ni mete metas en otro hogar', async () => {
+    const [meta] = await crearMeta(ana, null);
+    const [suya] = await crearMeta(extra, null);
+    await api(extra.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: extra.id, amount: -40 });
+    const [deposito] = (await api(extra.token, 'POST', 'savings_deposits', { goal_id: suya.id, user_id: extra.id, amount: 30 })).datos;
+    await api(extra.token, 'PATCH', 'savings_deposits?id=eq.' + deposito.id, { goal_id: meta.id });
+    await api(extra.token, 'DELETE', 'savings_deposits?id=eq.' + deposito.id);
+    const intrusa = await api(extra.token, 'POST', 'savings_goals', { user_id: extra.id, name: 'Intrusa', target_amount: 1, household_id: hogarId });
+    return (await saldo(meta.id)) === 0 && !intrusa.ok;
+  });
+  await paso('Nadie puede averiguar si un correo tiene cuenta', async () =>
+    !(await api(extra.token, 'POST', 'rpc/get_user_id_by_email', { p_email: 'ana@prueba.test' })).ok);
   await paso('Al salir del hogar, ambos dejan de ver los gastos del otro', async () => {
     await beto.abrir('/dashboard');
     await beto.p.locator('.settings-btn').click();
@@ -215,9 +330,9 @@ try {
     for (const m of todos) if (m.quien === quien.nombre) { const e = JSON.parse(m.cuerpo).event; n[e] = (n[e] || 0) + 1; }
     return Object.keys(n).sort().map((e) => `${e}:${n[e]}`).join(' ');
   };
-  // Ana comparte Renta al crearla y otra vez al editarla.
+  // Ana comparte Renta al crearla, al editarla y desde la lista de Gastos.
   const esperado = [
-    [ana, 'gasto_compartido:2 hogar_creado:1 invitacion_enviada:1 primer_gasto:1 registro:1'],
+    [ana, 'gasto_compartido:3 hogar_creado:1 invitacion_enviada:1 primer_gasto:1 registro:1'],
     [beto, 'gasto_compartido:1 invitacion_aceptada:1 primer_gasto:1 registro:1'],
     [extra, 'registro:1'],
   ];
@@ -247,6 +362,35 @@ try {
       && JSON.stringify(resto) === '{"$process_person_profile":false,"$geoip_disable":true}'
       && (c.event === 'regreso_semanal' ? Number.isInteger(semana) : semana === undefined);
   }), todos.map((m) => m.cuerpo).join(' '));
+  await paso('Emergencia no promete IPAB a las sofipos ni a una institución sin confirmar', async () => {
+    await pool.query(`insert into sofipos (nombre, gat_nominal, gat_real) values ('Nu México', 7.5, 3), ('Klar', 6.5, 2), ('Caja Prueba', 6, 2)`);
+    await ana.abrir('/dashboard');
+    await ana.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    const tarjetas = ana.p.locator('.sofipo-card');
+    await tarjetas.nth(2).waitFor();
+    await ana.p.locator('.sofipos-card').screenshot({ path: path.join(FOTOS, 'seguro-por-institucion.png') });
+    const seguro = async (n) => tarjetas.filter({ hasText: n }).locator('.sofipo-protection').innerText();
+    return (await seguro('Nu México')) === 'Banco: IPAB'
+      && (await seguro('Klar')) === 'Sofipo: Fondo de Protección'
+      && (await seguro('Caja Prueba')) === 'Seguro sin confirmar'
+      && !(await ana.texto()).includes('Protegido por IPAB');
+  });
+  await paso('Cerrar sesión, aun sin conexión, no deja nada de la persona en el teléfono', async () => {
+    await ana.abrir('/settings');
+    await ana.p.evaluate(() => { window.memoriaAnterior = true; });
+    await ana.p.route('**/auth/v1/logout**', (r) => r.abort());
+    await ana.p.getByText('Cerrar Sesión').last().click();
+    await ana.p.locator('ion-alert button').last().click();
+    await ana.p.waitForURL((u) => u.pathname === '/auth/login');
+    const queda = () => ana.p.evaluate(() => !!window.memoriaAnterior || Object.keys(localStorage).some((k) => k.includes('auth-token')));
+    if (!(await hasta(async () => !(await queda())))) return false;
+    await ana.abrir('/dashboard');
+    return hasta(async () => ana.p.url().includes('/auth/login'));
+  });
+  await paso('La app pone sus cabeceras de seguridad', async () => {
+    const c = (await fetch(URL_APP + '/')).headers;
+    return /script-src 'self'(;|$)/.test(c.get('content-security-policy')) && c.get('x-frame-options') === 'DENY';
+  });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
   await navegador.close();

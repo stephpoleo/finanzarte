@@ -34,6 +34,8 @@ export class HouseholdService {
   private membersData = signal<HouseholdMember[]>([]);
   private invitationsData = signal<HouseholdInvitation[]>([]);
   private sharedExpenseIds = signal<Set<string>>(new Set());
+  /** Shared expenses that the other person pays, not whoever added them */
+  private paidByPartnerIds = signal<Set<string>>(new Set());
   private partnerSharedExpenses = signal<Expense[]>([]);
   private partnerAllExpenses = signal<Expense[]>([]);
   private partnerIncomeSources = signal<IncomeSource[]>([]);
@@ -41,6 +43,9 @@ export class HouseholdService {
 
   /** Whether the absence of a household is confirmed, still unknown, or failed to load */
   loadStatus = signal<'loading' | 'ready' | 'error'>('loading');
+
+  /** Income, members and shared expenses arrived too. Without them no split is right. */
+  detailLoaded = signal(false);
 
   // View mode toggle
   viewMode = signal<HouseholdViewMode>('personal');
@@ -76,6 +81,11 @@ export class HouseholdService {
     return this.sharedExpenseIds().has(expenseId);
   }
 
+  /** Whether the person who did not add this shared expense is the one who pays it */
+  isPaidByPartner(expenseId: string): boolean {
+    return this.paidByPartnerIds().has(expenseId);
+  }
+
   /** Get partner's shared expenses (visible in household mode) */
   getPartnerSharedExpenses = computed(() => this.partnerSharedExpenses());
 
@@ -96,6 +106,7 @@ export class HouseholdService {
   ) {
     if (this.env.isDevMode) {
       this.loadStatus.set('ready');
+      this.detailLoaded.set(true);
       this.householdData.set(MOCK_HOUSEHOLD);
       this.membersData.set([...MOCK_HOUSEHOLD_MEMBERS]);
       this.sharedExpenseIds.set(new Set(MOCK_HOUSEHOLD_SHARED_EXPENSES.map(se => se.expense_id)));
@@ -126,6 +137,7 @@ export class HouseholdService {
       this.householdData.set(null);
       this.membersData.set([]);
       this.loadStatus.set(memberError ? 'error' : 'ready');
+      this.detailLoaded.set(!memberError);
       return;
     }
 
@@ -134,7 +146,7 @@ export class HouseholdService {
     this.loadStatus.set('ready');
 
     // Names come from the summary: RLS only lets users read their own profile.
-    const [{ data: members }, { data: summaryData }] = await Promise.all([
+    const [{ data: members }, { data: summaryData, error: summaryError }] = await Promise.all([
       this.supabase.client
         .from('household_members')
         .select('*')
@@ -158,40 +170,45 @@ export class HouseholdService {
     }
 
     // Load shared expenses
-    await this.loadSharedExpenses(household.id);
+    const sharedLoaded = await this.loadSharedExpenses(household.id);
+    this.detailLoaded.set(!!members && !summaryError && sharedLoaded);
 
     // Load partner income and expenses detail
     await this.loadPartnerDetail(access.userId);
   }
 
-  private async loadSharedExpenses(householdId: string): Promise<void> {
+  /** Resolves to whether everything arrived. */
+  private async loadSharedExpenses(householdId: string): Promise<boolean> {
     const access = this.env.checkAccess();
-    if (access.mode !== 'prod') return;
+    if (access.mode !== 'prod') return false;
 
     const { data } = await this.supabase.client
       .from('shared_expenses')
-      .select('expense_id')
+      .select('*')
       .eq('household_id', householdId);
 
-    if (data) {
-      this.sharedExpenseIds.set(new Set(data.map((d: any) => d.expense_id)));
-    }
+    if (!data) return false;
+    this.sharedExpenseIds.set(new Set(data.map((d: any) => d.expense_id)));
+    this.paidByPartnerIds.set(new Set(data.filter((d: any) => d.paid_by_partner).map((d: any) => d.expense_id)));
 
     // Load partner's shared expenses
     const partnerId = this.partner()?.user_id;
-    if (partnerId) {
-      const { data: partnerExpenses } = await this.supabase.client
-        .from('shared_expenses')
-        .select('expenses(*)')
-        .eq('household_id', householdId)
-        .eq('user_id', partnerId);
-
-      if (partnerExpenses) {
-        this.partnerSharedExpenses.set(
-          partnerExpenses.map((pe: any) => pe.expenses).filter(Boolean)
-        );
-      }
+    if (!partnerId) {
+      this.partnerSharedExpenses.set([]);
+      return true;
     }
+
+    const { data: partnerExpenses } = await this.supabase.client
+      .from('shared_expenses')
+      .select('expenses(*)')
+      .eq('household_id', householdId)
+      .eq('user_id', partnerId);
+
+    if (!partnerExpenses) return false;
+    this.partnerSharedExpenses.set(
+      partnerExpenses.map((pe: any) => pe.expenses).filter(Boolean)
+    );
+    return true;
   }
 
   private async loadPartnerDetail(myUserId: string): Promise<void> {
@@ -236,7 +253,7 @@ export class HouseholdService {
       .eq('invited_email', email)
       .eq('status', 'pending');
 
-    console.log('[Household] loadInvitations for', email, '- data:', data, '- error:', error);
+    if (error) console.error('Error loading invitations:', error.message);
 
     // An empty result also counts: it clears invitations that were cancelled.
     if (data) {
@@ -315,7 +332,7 @@ export class HouseholdService {
 
   // ==================== Invitations ====================
 
-  async invitePartner(email: string): Promise<{ error: Error | null; isRegistered?: boolean }> {
+  async invitePartner(email: string): Promise<{ error: Error | null }> {
     const access = this.env.checkAccess();
     const household = this.householdData();
 
@@ -323,26 +340,18 @@ export class HouseholdService {
 
     if (access.mode === 'dev') {
       // Simulate invitation in dev mode
-      return { error: null, isRegistered: false };
+      return { error: null };
     }
 
     if (access.mode === 'error') return { error: access.error };
 
-    // Check if the email is registered
-    const { data: userId } = await this.supabase.client
-      .rpc('get_user_id_by_email', { p_email: email });
-
-    const isRegistered = !!userId;
-    console.log(`[Invitation] Email: ${email}, userId found: ${userId}, isRegistered: ${isRegistered}`);
-
-    // Insert invitation
+    // The invitation is matched by email, so whether the account exists is not checked.
     const { error } = await this.supabase.client
       .from('household_invitations')
       .insert({
         household_id: household.id,
         invited_by: access.userId,
-        invited_email: email.toLowerCase().trim(),
-        invited_user_id: userId || null
+        invited_email: email.toLowerCase().trim()
       });
 
     if (error) {
@@ -358,14 +367,14 @@ export class HouseholdService {
           return { error: new Error('Ya existe una invitación para este correo') };
         }
         this.analytics.track('invitacion_enviada', access.userId);
-        return { error: null, isRegistered };
+        return { error: null };
       }
       return { error: new Error(error.message) };
     }
 
     this.analytics.track('invitacion_enviada', access.userId);
 
-    return { error: null, isRegistered };
+    return { error: null };
   }
 
   /**
@@ -599,6 +608,8 @@ export class HouseholdService {
           newSet.delete(expenseId);
           return newSet;
         });
+        // Who pays is stored with the shared mark, so it goes away too.
+        this.paidByPartnerIds.update(ids => new Set([...ids].filter(id => id !== expenseId)));
       }
       return { error: error ? new Error(error.message) : null };
     } else {
@@ -622,12 +633,41 @@ export class HouseholdService {
     }
   }
 
+  /** Says who pays one of the user's own shared expenses. */
+  async setPaidByPartner(expenseId: string, paidByPartner: boolean): Promise<{ error: Error | null }> {
+    const access = this.env.checkAccess();
+    if (access.mode === 'error') return { error: access.error };
+
+    if (access.mode === 'prod') {
+      const { data, error } = await this.supabase.client
+        .from('shared_expenses')
+        .update({ paid_by_partner: paidByPartner })
+        .eq('expense_id', expenseId)
+        .select('id');
+
+      // RLS rejects an update by changing zero rows, without an error.
+      if (error || !data?.length) {
+        return { error: new Error(error?.message || 'No se pudo guardar quién paga') };
+      }
+    }
+
+    this.paidByPartnerIds.update(ids => {
+      const updated = new Set(ids);
+      if (paidByPartner) updated.add(expenseId);
+      else updated.delete(expenseId);
+      return updated;
+    });
+    return { error: null };
+  }
+
   // ==================== Household Budget Calculations ====================
 
   /**
    * Calculate the user's share of a shared expense based on split mode
    */
   calculateMyShare(expenseAmount: number, myIncome: number, partnerIncome: number): number {
+    // Until someone joins, or after they leave, there is nobody to split it with.
+    if (!this.partner()) return expenseAmount;
     const mode = this.splitMode();
     if (mode === '50-50') {
       return expenseAmount / 2;
@@ -689,6 +729,7 @@ export class HouseholdService {
       this.partnerIncomeTotal.set(MOCK_PARTNER_INCOME_TOTAL);
     } else {
       this.loadStatus.set('loading');
+      this.detailLoaded.set(false);
       this.householdData.set(null);
       this.membersData.set([]);
       this.invitationsData.set([]);

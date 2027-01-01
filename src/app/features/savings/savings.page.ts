@@ -1,81 +1,58 @@
-import { Component, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { Component, computed } from '@angular/core';
+import { DecimalPipe } from '@angular/common';
+import { Router, RouterLink } from '@angular/router';
 import {
   IonContent,
   IonHeader,
   IonToolbar,
-  IonTitle,
-  IonButtons,
-  IonBackButton,
-  IonButton,
   IonIcon,
-  IonCard,
-  IonCardHeader,
-  IonCardTitle,
-  IonCardContent,
-  IonList,
-  IonItem,
-  IonLabel,
-  IonProgressBar,
-  IonFab,
-  IonFabButton,
-  IonText,
   IonRefresher,
   IonRefresherContent,
-  RefresherEventDetail
+  NavController,
+  RefresherEventDetail,
+  ViewWillEnter
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
+  arrowBackOutline,
+  chevronForwardOutline,
+  createOutline,
   flagOutline,
-  trophyOutline,
-  calendarOutline
+  leafOutline,
+  peopleOutline
 } from 'ionicons/icons';
+import { HouseholdService } from '../../core/services/household.service';
 import { SavingsGoalService } from '../../core/services/savings-goal.service';
 import { SavingsGoal } from '../../models';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
-import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
-import { ProgressRingComponent } from '../../shared/components/progress-ring/progress-ring.component';
 
 @Component({
   selector: 'app-savings',
   standalone: true,
   imports: [
-    CommonModule,
+    DecimalPipe,
     RouterLink,
     IonContent,
     IonHeader,
     IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonBackButton,
-    IonButton,
     IonIcon,
-    IonCard,
-    IonCardHeader,
-    IonCardTitle,
-    IonCardContent,
-    IonList,
-    IonItem,
-    IonLabel,
-    IonProgressBar,
-    IonFab,
-    IonFabButton,
-    IonText,
     IonRefresher,
     IonRefresherContent,
-    CurrencyMxnPipe,
-    PercentagePipe,
-    ProgressRingComponent
+    CurrencyMxnPipe
   ],
   template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start">
-          <ion-back-button defaultHref="/dashboard"></ion-back-button>
-        </ion-buttons>
-        <ion-title>Metas de Ahorro</ion-title>
+    <ion-header class="ion-no-border">
+      <ion-toolbar class="page-toolbar">
+        <div class="page-top">
+          <button type="button" class="row-action" aria-label="Volver al inicio" (click)="goBack()">
+            <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
+          </button>
+          <div>
+            <h1>Metas de ahorro</h1>
+            <p>{{ household.isInHousehold() ? 'Las tuyas y las de los dos' : 'Lo que estás juntando' }}</p>
+          </div>
+        </div>
       </ion-toolbar>
     </ion-header>
 
@@ -84,269 +61,149 @@ import { ProgressRingComponent } from '../../shared/components/progress-ring/pro
         <ion-refresher-content></ion-refresher-content>
       </ion-refresher>
 
-      <!-- Summary Card -->
-      <ion-card class="summary-card">
-        <ion-card-content>
-          <div class="summary-content">
-            <app-progress-ring
-              [progress]="savingsGoals.overallProgress()"
-              [size]="100"
-              color="#10b981"
-            >
-              <span class="progress-value">{{ savingsGoals.overallProgress() | percentage:0 }}</span>
-            </app-progress-ring>
-            <div class="summary-info">
-              <div class="summary-stat">
-                <span class="stat-label">Total Ahorrado</span>
-                <span class="stat-value success">{{ savingsGoals.totalSaved() | currencyMxn }}</span>
-              </div>
-              <div class="summary-stat">
-                <span class="stat-label">Meta Total</span>
-                <span class="stat-value">{{ savingsGoals.totalTargeted() | currencyMxn }}</span>
-              </div>
-              <div class="summary-stat">
-                <span class="stat-label">Metas Activas</span>
-                <span class="stat-value">{{ savingsGoals.goals().length }}</span>
-              </div>
-            </div>
+      <main class="page-cards">
+        <section class="page-card">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="leaf-outline"></ion-icon></span>
+            <h2>Total ahorrado</h2>
+            <button type="button" class="card-add" aria-label="Crear meta" (click)="add(false)">
+              <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
+            </button>
           </div>
-        </ion-card-content>
-      </ion-card>
-
-      @if (savingsGoals.goals().length === 0) {
-        <div class="empty-state">
-          <ion-icon name="flag-outline" color="medium"></ion-icon>
-          <h3>Sin metas de ahorro</h3>
-          <p>Crea tu primera meta para comenzar a ahorrar</p>
-          <ion-button fill="outline" routerLink="/savings/add">
-            <ion-icon name="add-outline" slot="start"></ion-icon>
-            Crear Meta
-          </ion-button>
-        </div>
-      } @else {
-        <div class="goals-list">
-          @for (goal of savingsGoals.goals(); track goal.id) {
-            <ion-card class="goal-card" [routerLink]="['/savings', goal.id]">
-              <ion-card-content>
-                <div class="goal-header">
-                  <div class="goal-title">
-                    <ion-icon name="flag-outline" color="primary"></ion-icon>
-                    <h3>{{ goal.name }}</h3>
-                  </div>
-                  @if (getProgress(goal) >= 100) {
-                    <ion-icon name="trophy-outline" color="warning" class="completed-icon"></ion-icon>
-                  }
-                </div>
-
-                <div class="goal-amounts">
-                  <span class="current">{{ goal.current_amount | currencyMxn }}</span>
-                  <span class="separator">/</span>
-                  <span class="target">{{ goal.target_amount | currencyMxn }}</span>
-                </div>
-
-                <ion-progress-bar
-                  [value]="getProgress(goal) / 100"
-                  [color]="getProgress(goal) >= 100 ? 'success' : 'primary'"
-                ></ion-progress-bar>
-
-                <div class="goal-footer">
-                  <span class="progress-text">{{ getProgress(goal) | percentage:0 }} completado</span>
-                  @if (goal.deadline) {
-                    <span class="deadline">
-                      <ion-icon name="calendar-outline"></ion-icon>
-                      {{ formatDeadline(goal.deadline) }}
-                    </span>
-                  }
-                </div>
-              </ion-card-content>
-            </ion-card>
+          <p class="card-amount">{{ saved() | currencyMxn }}</p>
+          @if (goals().length > 0) {
+            <p class="card-note">De {{ targeted() | currencyMxn }} en {{ goals().length }} {{ goals().length === 1 ? 'meta' : 'metas' }}</p>
+          } @else {
+            <p class="card-empty">Aún no tienes metas. Crea la primera con el botón +.</p>
           }
-        </div>
-      }
+          @if (household.isInHousehold()) {
+            <button type="button" class="row-action shared pair-goal" (click)="add(true)">
+              <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
+              Crear meta en pareja
+            </button>
+          }
+        </section>
 
-      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button routerLink="/savings/add">
-          <ion-icon name="add-outline"></ion-icon>
-        </ion-fab-button>
-      </ion-fab>
+        @for (goal of goals(); track goal.id) {
+            <section class="page-card" [style.--accent]="goal.color">
+              <div class="card-head">
+                <span class="item-icon" [style.background]="goal.color"><ion-icon aria-hidden="true" [name]="goal.icon || 'flag-outline'"></ion-icon></span>
+                <div class="goal-info">
+                  <h2>{{ goal.name }}</h2>
+                  <span>{{ goal.household_id ? 'En pareja' : 'Personal' }}{{ goal.deadline ? ' · ' + formatDeadline(goal.deadline) : '' }}</span>
+                </div>
+                <button type="button" class="row-action" [attr.aria-label]="'Editar ' + goal.name" (click)="edit(goal)">
+                  <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
+                </button>
+              </div>
+              <p class="goal-amounts"><strong>{{ goal.current_amount | currencyMxn }}</strong> de {{ goal.target_amount | currencyMxn }}</p>
+              <div class="goal-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"
+                [attr.aria-valuenow]="progress(goal) | number:'1.0-0'" [attr.aria-label]="'Avance de ' + goal.name">
+                <div [style.width.%]="progress(goal)" [style.background]="goal.color"></div>
+              </div>
+              <a class="page-link" [routerLink]="['/savings', goal.id]" [attr.aria-label]="'Ver depósitos de ' + goal.name">
+                {{ progress(goal) | number:'1.0-0' }}% completado · Ver depósitos
+                <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+              </a>
+            </section>
+        }
+      </main>
     </ion-content>
   `,
   styles: [`
-    .summary-card {
-      margin: 16px;
+    .pair-goal {
+      width: 100%;
+      margin-top: 14px;
     }
 
-    .summary-content {
-      display: flex;
-      align-items: center;
-      gap: 24px;
-    }
-
-    .progress-value {
-      font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--ion-color-success);
-    }
-
-    .summary-info {
+    .goal-info {
       flex: 1;
+      min-width: 0;
     }
 
-    .summary-stat {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 8px;
+    .goal-info h2 {
+      overflow-wrap: anywhere;
     }
 
-    .summary-stat:last-child {
-      margin-bottom: 0;
-    }
-
-    .stat-label {
-      font-size: 0.875rem;
-      color: var(--ion-color-medium);
-    }
-
-    .stat-value {
-      font-weight: 600;
-    }
-
-    .stat-value.success {
-      color: var(--ion-color-success);
-    }
-
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 48px 16px;
-      text-align: center;
-    }
-
-    .empty-state ion-icon {
-      font-size: 64px;
-      margin-bottom: 16px;
-    }
-
-    .empty-state h3 {
-      margin: 0 0 8px 0;
-      color: var(--ion-text-color);
-    }
-
-    .empty-state p {
-      color: var(--ion-color-medium);
-      margin: 0 0 24px 0;
-    }
-
-    .goals-list {
-      padding: 0 16px;
-    }
-
-    .goal-card {
-      margin: 0 0 16px 0;
-      cursor: pointer;
-    }
-
-    .goal-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-    }
-
-    .goal-title {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .goal-title h3 {
-      margin: 0;
-      font-size: 1rem;
-      font-weight: 600;
-    }
-
-    .completed-icon {
-      font-size: 24px;
+    .goal-info span {
+      font-size: 0.75rem;
+      color: #4b5563;
     }
 
     .goal-amounts {
-      margin-bottom: 12px;
+      margin: 12px 0 8px;
+      font-size: 0.875rem;
+      color: #4b5563;
     }
 
-    .goal-amounts .current {
+    .goal-amounts strong {
       font-size: 1.25rem;
-      font-weight: 700;
-      color: var(--ion-color-success);
+      color: #047857;
     }
 
-    .goal-amounts .separator {
-      margin: 0 4px;
-      color: var(--ion-color-medium);
+    .goal-bar {
+      height: 8px;
+      overflow: hidden;
+      border-radius: 4px;
+      background: #e5e7eb;
     }
 
-    .goal-amounts .target {
-      font-size: 1rem;
-      color: var(--ion-color-medium);
-    }
-
-    .goal-footer {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-top: 8px;
-    }
-
-    .progress-text {
-      font-size: 0.75rem;
-      color: var(--ion-color-medium);
-    }
-
-    .deadline {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-      font-size: 0.75rem;
-      color: var(--ion-color-medium);
-    }
-
-    .deadline ion-icon {
-      font-size: 14px;
-    }
-
-    ion-fab {
-      margin-bottom: 16px;
-      margin-right: 8px;
+    .goal-bar div {
+      height: 100%;
+      border-radius: 4px;
     }
   `]
 })
-export class SavingsPage implements OnInit {
-  constructor(public savingsGoals: SavingsGoalService) {
-    addIcons({ addOutline, flagOutline, trophyOutline, calendarOutline });
+export class SavingsPage implements ViewWillEnter {
+  goals = computed(() => [
+    ...(this.household.isInHousehold() ? this.savingsGoals.householdGoals() : []),
+    ...this.savingsGoals.goals()
+  ]);
+  saved = computed(() => this.goals().reduce((sum, g) => sum + g.current_amount, 0));
+  targeted = computed(() => this.goals().reduce((sum, g) => sum + g.target_amount, 0));
+
+  constructor(
+    public household: HouseholdService,
+    private savingsGoals: SavingsGoalService,
+    private nav: NavController,
+    private router: Router
+  ) {
+    addIcons({ addOutline, arrowBackOutline, chevronForwardOutline, createOutline, flagOutline, leafOutline, peopleOutline });
   }
 
-  ngOnInit(): void {
-    this.savingsGoals.loadGoals();
+  ionViewWillEnter(): void {
+    this.load();
+  }
+
+  private async load(): Promise<void> {
+    await Promise.all([this.savingsGoals.loadGoals(), this.household.loadHousehold()]);
+    const id = this.household.household()?.id;
+    if (id) await this.savingsGoals.loadHouseholdGoals(id);
   }
 
   async handleRefresh(event: CustomEvent<RefresherEventDetail>): Promise<void> {
-    await this.savingsGoals.loadGoals();
+    await this.load();
     event.detail.complete();
   }
 
-  getProgress(goal: SavingsGoal): number {
-    if (goal.target_amount === 0) return 0;
-    return (goal.current_amount / goal.target_amount) * 100;
+  goBack(): void {
+    this.nav.navigateBack('/dashboard');
+  }
+
+  add(household: boolean): void {
+    this.router.navigate(['/savings/add'], { queryParams: household ? { household: true } : {} });
+  }
+
+  edit(goal: SavingsGoal): void {
+    this.router.navigate(['/savings/edit', goal.id]);
+  }
+
+  progress(goal: SavingsGoal): number {
+    return goal.target_amount > 0 ? Math.min(100, (goal.current_amount / goal.target_amount) * 100) : 0;
   }
 
   formatDeadline(deadline: string): string {
-    const date = new Date(deadline);
-    return date.toLocaleDateString('es-MX', {
-      day: 'numeric',
-      month: 'short',
-      year: 'numeric'
-    });
+    // Date-only values are read as UTC: fix the zone so the day does not shift.
+    return new Date(deadline).toLocaleDateString('es-MX', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
   }
 }

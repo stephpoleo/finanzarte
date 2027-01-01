@@ -2,7 +2,7 @@
   <!-- Partner details toggle (household mode) -->
   @if (isHouseholdMode) {
     <button class="hh-partner-toggle" [class.active]="showPartnerDetails" (click)="showPartnerDetails = !showPartnerDetails">
-      <ion-icon name="people-outline"></ion-icon>
+      <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
       {{ showPartnerDetails ? 'Ocultar detalle de pareja' : 'Ver detalle de pareja' }}
     </button>
   }
@@ -11,13 +11,13 @@
   <div class="income-card">
     <div class="income-header">
       <div class="income-title-row">
-        <div class="income-icon-box"><ion-icon name="cash-outline"></ion-icon></div>
+        <div class="income-icon-box"><ion-icon aria-hidden="true" name="cash-outline"></ion-icon></div>
         <span class="income-title">{{ isHouseholdMode ? 'Ingreso del Hogar' : 'Ingresos Mensuales' }}</span>
       </div>
       <div class="income-btns">
         @if (!isHouseholdMode) {
-          <button class="icon-btn" (click)="toggleIncomeForm()">
-            <ion-icon name="add-outline"></ion-icon>
+          <button class="icon-btn" aria-label="Agregar ingreso" [attr.aria-expanded]="showIncomeForm" (click)="toggleIncomeForm()">
+            <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
           </button>
         }
       </div>
@@ -32,7 +32,7 @@
       @if (showPartnerDetails) {
         <div class="partner-detail-section">
           <div class="partner-detail-header">
-            <ion-icon name="cash-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
             <span>Ingresos de Pareja</span>
             <span class="partner-detail-total">{{ partnerIncome | currencyMxn }}</span>
           </div>
@@ -40,7 +40,7 @@
             <div class="partner-detail-list">
               @for (income of partnerIncomeSources; track income.id) {
                 <div class="partner-detail-item">
-                  <ion-icon name="cash-outline"></ion-icon>
+                  <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
                   <span class="partner-detail-name">{{ income.name }}</span>
                   <span class="partner-detail-amount">{{ income.amount | currencyMxn }}{{ getFrequencyLabel(income.frequency) }}</span>
                 </div>
@@ -55,32 +55,52 @@
       }
     }
     @if (!isHouseholdMode && incomeSources.incomeSources().length === 0 && !showIncomeForm) {
-      <p class="income-empty">Agrega tus fuentes de ingreso</p>
+      <p class="income-empty">Con tu recibo de nómina o a mano. Para otros ingresos, como una renta, toca el botón +.</p>
+      <button type="button" class="btn-primary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
     }
 
     @if (showIncomeForm && !isHouseholdMode) {
       <div class="income-form">
+        <p class="income-form-title">Otro ingreso</p>
+        @if (!paycheck.salaries().length && !isSalaryName(newIncome.name)) {
+          <p class="income-empty">¿Es tu sueldo? Agrégalo con tu recibo de nómina o a mano.</p>
+          <button type="button" class="btn-secondary-light add-salary" (click)="addSalary()">Agregar mi sueldo</button>
+        }
         <div class="form-field">
           <label>Nombre</label>
-          <input type="text" [(ngModel)]="newIncome.name" placeholder="Ej: Salario"/>
+          <input aria-label="Nombre" type="text" [(ngModel)]="newIncome.name" placeholder="Ej.: Renta, trabajo extra"/>
         </div>
-        <div class="form-field">
-          <label>Monto</label>
-          <input appAmountInput [(ngModel)]="newIncome.amount" placeholder="0.00"/>
-        </div>
-        <div class="form-field">
-          <label>Frecuencia</label>
-          <select [(ngModel)]="newIncome.frequency">
-            <option value="monthly">Mensual</option>
-            <option value="biweekly">Quincenal</option>
-            <option value="weekly">Semanal</option>
-            <option value="annual">Anual</option>
-          </select>
-        </div>
-        <div class="form-btns">
-          <button class="btn-primary-light" (click)="addIncome()">Agregar</button>
-          <button class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
-        </div>
+        @if (isSalaryName(newIncome.name)) {
+          <p class="income-empty" role="status">
+            @if (paycheck.salaries().length) {
+              Ya tienes tu sueldo: {{ paycheck.salaries()[0].name }}. Para cambiarlo, toca su lápiz. Si este es de otro trabajo, sigue.
+            } @else {
+              Tu sueldo se agrega en su propia pantalla, con tu recibo de nómina o a mano.
+            }
+          </p>
+          <div class="form-btns">
+            <button type="button" class="btn-primary-light" (click)="addSalary(newIncome.name.trim())">Seguir</button>
+            <button type="button" class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
+          </div>
+        } @else {
+          <div class="form-field">
+            <label>Monto</label>
+            <input aria-label="Monto" appAmountInput [(ngModel)]="newIncome.amount" placeholder="0.00"/>
+          </div>
+          <div class="form-field">
+            <label>Frecuencia</label>
+            <select aria-label="Frecuencia" [(ngModel)]="newIncome.frequency">
+              <option value="monthly">Mensual</option>
+              <option value="biweekly">Quincenal</option>
+              <option value="weekly">Semanal</option>
+              <option value="annual">Anual</option>
+            </select>
+          </div>
+          <div class="form-btns">
+            <button class="btn-primary-light" (click)="addIncome()">Agregar</button>
+            <button class="btn-secondary-light" (click)="toggleIncomeForm()">Cancelar</button>
+          </div>
+        }
       </div>
     }
 
@@ -90,39 +110,55 @@
           @if (editingIncomeId === income.id) {
             <div class="income-edit-form">
               <div class="form-row">
-                <input type="text" [(ngModel)]="editIncome.name"/>
-                <input appAmountInput [(ngModel)]="editIncome.amount"/>
+                <input type="text" aria-label="Nombre" [(ngModel)]="editIncome.name"/>
+                @if (!isSalaryName(editIncome.name)) {
+                  <input appAmountInput aria-label="Monto" [(ngModel)]="editIncome.amount"/>
+                }
               </div>
-              <div class="form-row">
-                <select [(ngModel)]="editIncome.frequency">
-                  <option value="monthly">Mensual</option>
-                  <option value="biweekly">Quincenal</option>
-                  <option value="weekly">Semanal</option>
-                  <option value="annual">Anual</option>
-                </select>
-              </div>
-              <div class="form-btns-inline">
-                <button class="btn-save" (click)="saveIncomeEdit()">
-                  <ion-icon name="checkmark-outline"></ion-icon>
-                </button>
-                <button class="btn-cancel" (click)="cancelIncomeEdit()">
-                  <ion-icon name="close-outline"></ion-icon>
-                </button>
-              </div>
+              @if (isSalaryName(editIncome.name)) {
+                <p class="income-empty" role="status">Un sueldo se cambia en su propia pantalla, con tu recibo de nómina o a mano.</p>
+                <div class="form-btns">
+                  <button type="button" class="btn-primary-light" (click)="continueAsSalary()">Seguir</button>
+                  <button type="button" class="btn-secondary-light" (click)="cancelIncomeEdit()">Cancelar</button>
+                </div>
+              } @else {
+                <div class="form-row">
+                  <select aria-label="Frecuencia" [(ngModel)]="editIncome.frequency">
+                    <option value="monthly">Mensual</option>
+                    <option value="biweekly">Quincenal</option>
+                    <option value="weekly">Semanal</option>
+                    <option value="annual">Anual</option>
+                  </select>
+                </div>
+                @if (editIncome.frequency === 'biweekly' && editIncome.month_end_amount != null) {
+                  <label class="form-row month-end">
+                    <span>Pago de fin de mes</span>
+                    <input appAmountInput [(ngModel)]="editIncome.month_end_amount"/>
+                  </label>
+                }
+                <div class="form-btns-inline">
+                  <button class="btn-save" aria-label="Guardar" (click)="saveIncomeEdit()">
+                    <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
+                  </button>
+                  <button class="btn-cancel" aria-label="Cancelar" (click)="cancelIncomeEdit()">
+                    <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
+                  </button>
+                </div>
+              }
             </div>
           } @else {
             <div class="income-item">
-              <ion-icon name="cash-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="cash-outline"></ion-icon>
               <div class="income-item-info">
                 <span class="income-item-name">{{ income.name }}</span>
-                <span class="income-item-badge">{{ income.amount | currencyMxn }}{{ getFrequencyLabel(income.frequency) }}</span>
+                <span class="income-item-badge">{{ income.is_variable ? 'Al menos ' : '' }}{{ income.amount | currencyMxn }}@if (income.frequency === 'biweekly' && income.month_end_amount != null) { y {{ income.month_end_amount | currencyMxn }}}{{ getFrequencyLabel(income.frequency) }}</span>
               </div>
-              <div class="income-item-actions">
-                <button class="income-item-edit" (click)="startEditIncome(income)">
-                  <ion-icon name="create-outline"></ion-icon>
+              <div class="row-actions">
+                <button type="button" class="row-action" (click)="startEditIncome(income)" [attr.aria-label]="'Editar ' + income.name">
+                  <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                 </button>
-                <button class="income-item-delete" (click)="deleteIncome(income.id)">
-                  <ion-icon name="trash-outline"></ion-icon>
+                <button type="button" class="row-action danger" (click)="deleteIncome(income)" [attr.aria-label]="'Borrar ' + income.name">
+                  <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
                 </button>
               </div>
             </div>
@@ -136,30 +172,64 @@
   <div class="expense-card">
     <div class="expense-header">
       <div class="expense-header-left">
-        <div class="expense-icon-box"><ion-icon name="card-outline"></ion-icon></div>
+        <div class="expense-icon-box"><ion-icon aria-hidden="true" name="card-outline"></ion-icon></div>
         <span class="expense-title">{{ isHouseholdMode ? 'Gastos del Hogar' : 'Gastos Mensuales' }}</span>
       </div>
       @if (!isHouseholdMode) {
-        <button class="icon-btn" (click)="toggleExpenseForm()">
-          <ion-icon name="add-outline"></ion-icon>
+        <button class="icon-btn" aria-label="Agregar gasto" [attr.aria-expanded]="showExpenseForm" (click)="toggleExpenseForm()">
+          <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
         </button>
       }
     </div>
     <div class="expense-amount">{{ (isHouseholdMode ? totalSharedExpenses + totalPartnerSharedExpenses : totalExpenses) | currencyMxn }}</div>
+    @if (!isHouseholdMode && showExpenseBreakdown) {
+      <section class="expense-breakdown" aria-label="Cómo se calcula tu total">
+        <p class="breakdown-intro">Es lo que sale de tu bolsa cada mes:</p>
+        <dl>
+          @if (hasSharedExpenses) {
+            <div class="breakdown-row">
+              <dt>Tus gastos personales</dt>
+              <dd>{{ totalPersonalExpenses | currencyMxn }}</dd>
+            </div>
+            <div class="breakdown-row">
+              <dt>
+                Tu parte de lo compartido
+                <span>{{ mySplitPct | number:'1.0-0' }}% de {{ totalSharedExpenses + totalPartnerSharedExpenses | currencyMxn }}</span>
+              </dt>
+              <dd>{{ myShareOfSharedExpenses | currencyMxn }}</dd>
+            </div>
+          } @else {
+            <div class="breakdown-row">
+              <dt>Tus gastos</dt>
+              <dd>{{ expenses.totalExpenses() | currencyMxn }}</dd>
+            </div>
+          }
+          @if (debts.totalMinimumPayment() > 0) {
+            <div class="breakdown-row">
+              <dt>Pagos mínimos de tus deudas</dt>
+              <dd>{{ debts.totalMinimumPayment() | currencyMxn }}</dd>
+            </div>
+          }
+        </dl>
+        @if (hasSharedExpenses && expenses.expenses().length > 0) {
+          <p class="breakdown-note">Abajo ves cada gasto con su precio completo. Por eso esas sumas no coinciden con este total.</p>
+        }
+      </section>
+    }
     @if (isHouseholdMode) {
       <div class="household-expense-summary">
         <div class="hh-summary-row">
           <span class="hh-expense-tag shared">
-            <ion-icon name="people-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
             Compartidos: {{ totalSharedExpenses + totalPartnerSharedExpenses | currencyMxn }}
           </span>
         </div>
         <div class="hh-split-row">
           <div class="hh-split-toggle">
-            <button class="hh-split-btn" [class.active]="household.splitMode() === 'proportional'" (click)="setSplitMode('proportional')">
+            <button class="hh-split-btn" [class.active]="household.splitMode() === 'proportional'" [attr.aria-pressed]="household.splitMode() === 'proportional'" (click)="setSplitMode('proportional')">
               Proporcional
             </button>
-            <button class="hh-split-btn" [class.active]="household.splitMode() === '50-50'" (click)="setSplitMode('50-50')">
+            <button class="hh-split-btn" [class.active]="household.splitMode() === '50-50'" [attr.aria-pressed]="household.splitMode() === '50-50'" (click)="setSplitMode('50-50')">
               50/50
             </button>
           </div>
@@ -167,12 +237,12 @@
         </div>
         <div class="hh-split-pcts">
           <span class="hh-split-pct mine">
-            <ion-icon name="person-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="person-outline"></ion-icon>
             Tú {{ mySplitPct | number:'1.0-0' }}%
           </span>
           <span class="hh-split-divider">·</span>
           <span class="hh-split-pct partner">
-            <ion-icon name="people-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
             Pareja {{ partnerSplitPct | number:'1.0-0' }}%
           </span>
         </div>
@@ -186,16 +256,16 @@
       <div class="expense-form">
         <div class="form-field">
           <label>Nombre</label>
-          <input type="text" [(ngModel)]="newExpense.name" placeholder="Ej: Renta"/>
+          <input aria-label="Nombre" type="text" [(ngModel)]="newExpense.name" placeholder="Ej: Renta"/>
         </div>
         <div class="form-grid-2">
           <div class="form-field">
             <label>Monto</label>
-            <input appAmountInput [(ngModel)]="newExpense.amount" placeholder="0.00"/>
+            <input aria-label="Monto" appAmountInput [(ngModel)]="newExpense.amount" placeholder="0.00"/>
           </div>
           <div class="form-field">
             <label>Tipo</label>
-            <select [(ngModel)]="newExpense.type">
+            <select aria-label="Tipo" [(ngModel)]="newExpense.type">
               <option value="fixed">Fijo</option>
               <option value="variable">Variable</option>
             </select>
@@ -203,7 +273,7 @@
         </div>
         <div class="form-field">
           <label>Categoría</label>
-          <select [(ngModel)]="newExpense.category">
+          <select aria-label="Categoría" [(ngModel)]="newExpense.category">
             @for (cat of expenseCategories; track cat.value) {
               <option [value]="cat.value">{{ cat.label }}</option>
             }
@@ -221,21 +291,21 @@
       <!-- My shared expenses -->
       @if (sharedExpenses.length > 0) {
         <div class="expense-section" [class.expanded]="fixedExpensesExpanded">
-          <div class="expense-section-hdr" (click)="fixedExpensesExpanded = !fixedExpensesExpanded">
+          <button type="button" class="expense-section-hdr" [attr.aria-expanded]="fixedExpensesExpanded" (click)="fixedExpensesExpanded = !fixedExpensesExpanded">
             <div class="expense-section-left">
-              <ion-icon name="people-outline" class="partner-icon"></ion-icon>
+              <ion-icon aria-hidden="true" name="people-outline" class="partner-icon"></ion-icon>
               <span>Mis Gastos Compartidos</span>
               <span class="expense-count">({{ sharedExpenses.length }})</span>
             </div>
             <span class="expense-section-total">{{ totalSharedExpenses | currencyMxn }}</span>
-            <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
-          </div>
+            <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
+          </button>
           @if (fixedExpensesExpanded) {
             <div class="expense-items">
               @for (expense of sharedExpenses; track expense.id) {
                 <div class="expense-row">
                   <div class="expense-icon" [style.background]="getCategoryColor(expense.category)">
-                    <ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon>
+                    <ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon>
                   </div>
                   <div class="expense-info">
                     <span class="expense-name">{{ expense.name }}</span>
@@ -255,21 +325,21 @@
       <!-- Partner's shared expenses -->
       @if (partnerSharedExpenses.length > 0) {
         <div class="expense-section partner-shared" [class.expanded]="partnerSharedExpanded">
-          <div class="expense-section-hdr partner" (click)="partnerSharedExpanded = !partnerSharedExpanded">
+          <button type="button" class="expense-section-hdr partner" [attr.aria-expanded]="partnerSharedExpanded" (click)="partnerSharedExpanded = !partnerSharedExpanded">
             <div class="expense-section-left">
-              <ion-icon name="people-outline" class="partner-icon"></ion-icon>
+              <ion-icon aria-hidden="true" name="people-outline" class="partner-icon"></ion-icon>
               <span>Gastos de Pareja (Compartidos)</span>
               <span class="expense-count">({{ partnerSharedExpenses.length }})</span>
             </div>
             <span class="expense-section-total">{{ totalPartnerSharedExpenses | currencyMxn }}</span>
-            <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
-          </div>
+            <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
+          </button>
           @if (partnerSharedExpanded) {
             <div class="expense-items">
               @for (expense of partnerSharedExpenses; track expense.id) {
                 <div class="expense-row partner-expense">
                   <div class="expense-icon" [style.background]="getCategoryColor(expense.category)">
-                    <ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon>
+                    <ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon>
                   </div>
                   <div class="expense-info">
                     <span class="expense-name">{{ expense.name }}</span>
@@ -290,7 +360,7 @@
       @if (showPartnerDetails) {
         <div class="partner-detail-section">
           <div class="partner-detail-header">
-            <ion-icon name="card-outline"></ion-icon>
+            <ion-icon aria-hidden="true" name="card-outline"></ion-icon>
             <span>Gastos de Pareja</span>
             <span class="partner-detail-total">{{ totalPartnerExpenses | currencyMxn }}</span>
           </div>
@@ -299,7 +369,7 @@
               @for (expense of allPartnerExpenses; track expense.id) {
                 <div class="partner-detail-item">
                   <div class="expense-icon small" [style.background]="getCategoryColor(expense.category)">
-                    <ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon>
+                    <ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon>
                   </div>
                   <span class="partner-detail-name">{{ expense.name }}</span>
                   <span class="partner-detail-amount">{{ expense.amount | currencyMxn }}</span>
@@ -319,47 +389,47 @@
     @if (!isHouseholdMode && expenses.expenses().length > 0) {
       <!-- Fixed Expenses Section -->
       <div class="expense-section" [class.expanded]="fixedExpensesExpanded">
-        <div class="expense-section-hdr" (click)="fixedExpensesExpanded = !fixedExpensesExpanded">
+        <button type="button" class="expense-section-hdr" [attr.aria-expanded]="fixedExpensesExpanded" (click)="fixedExpensesExpanded = !fixedExpensesExpanded">
           <div class="expense-section-left">
             <span>Gastos Fijos</span>
             <span class="expense-count">({{ fixedExpenses.length }})</span>
           </div>
           <span class="expense-section-total">{{ fixedExpensesTotal | currencyMxn }}</span>
-          <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
-        </div>
+          <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
+        </button>
         @if (fixedExpensesExpanded) {
           <div class="expense-items">
             @for (expense of fixedExpenses; track expense.id) {
               @if (editingExpenseId === expense.id) {
                 <div class="expense-edit-form">
                   <div class="form-row">
-                    <input type="text" [(ngModel)]="editExpense.name"/>
-                    <input appAmountInput [(ngModel)]="editExpense.amount"/>
+                    <input type="text" aria-label="Nombre" [(ngModel)]="editExpense.name"/>
+                    <input appAmountInput aria-label="Monto" [(ngModel)]="editExpense.amount"/>
                   </div>
                   <div class="form-row">
-                    <select [(ngModel)]="editExpense.type">
+                    <select aria-label="Tipo" [(ngModel)]="editExpense.type">
                       <option value="fixed">Fijo</option>
                       <option value="variable">Variable</option>
                     </select>
-                    <select [(ngModel)]="editExpense.category">
+                    <select aria-label="Categoría" [(ngModel)]="editExpense.category">
                       @for (cat of expenseCategories; track cat.value) {
                         <option [value]="cat.value">{{ cat.label }}</option>
                       }
                     </select>
                   </div>
                   <div class="form-btns-inline">
-                    <button class="btn-save" (click)="saveExpenseEdit()">
-                      <ion-icon name="checkmark-outline"></ion-icon>
+                    <button class="btn-save" aria-label="Guardar" (click)="saveExpenseEdit()">
+                      <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
                     </button>
-                    <button class="btn-cancel" (click)="cancelExpenseEdit()">
-                      <ion-icon name="close-outline"></ion-icon>
+                    <button class="btn-cancel" aria-label="Cancelar" (click)="cancelExpenseEdit()">
+                      <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
                     </button>
                   </div>
                 </div>
               } @else {
-                <div class="expense-row">
+                <div class="expense-row with-actions">
                   <div class="expense-icon" [style.background]="getCategoryColor(expense.category)">
-                    <ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon>
+                    <ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon>
                   </div>
                   <div class="expense-info">
                     <span class="expense-name">{{ expense.name }}</span>
@@ -367,19 +437,28 @@
                   </div>
                   <div class="expense-values">
                     <span class="expense-amt">{{ expense.amount | currencyMxn }}</span>
-                    <span class="expense-pct">{{ getExpensePercentage(expense) | number:'1.1-1' }}%</span>
+                    @if (household.isSharedExpense(expense.id)) {
+                      <span class="expense-pct my-share">Te toca {{ household.calculateMyShare(expense.amount, myIncome, partnerIncome) | currencyMxn }}</span>
+                    } @else {
+                      <span class="expense-pct">{{ getExpensePercentage(expense) | number:'1.1-1' }}%</span>
+                    }
                   </div>
-                  @if (household.isInHousehold()) {
-                    <button class="expense-share" [class.shared]="household.isSharedExpense(expense.id)" (click)="toggleShared(expense.id)" title="Compartir gasto">
-                      <ion-icon name="people-outline"></ion-icon>
+                  <div class="row-actions expense-actions">
+                    @if (household.isInHousehold()) {
+                      <button type="button" class="row-action expense-share" [class.shared]="household.isSharedExpense(expense.id)"
+                        [attr.aria-pressed]="household.isSharedExpense(expense.id)" [attr.aria-label]="'Compartir ' + expense.name + ' con tu pareja'"
+                        (click)="toggleShared(expense.id)">
+                        <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
+                        {{ household.isSharedExpense(expense.id) ? 'Compartido' : 'Compartir' }}
+                      </button>
+                    }
+                    <button type="button" class="row-action expense-edit" (click)="startEditExpense(expense)" [attr.aria-label]="'Editar ' + expense.name">
+                      <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                     </button>
-                  }
-                  <button class="expense-edit" (click)="startEditExpense(expense)">
-                    <ion-icon name="create-outline"></ion-icon>
-                  </button>
-                  <button class="expense-del" (click)="deleteExpense(expense.id)">
-                    <ion-icon name="trash-outline"></ion-icon>
-                  </button>
+                    <button type="button" class="row-action danger expense-del" (click)="deleteExpense(expense)" [attr.aria-label]="'Borrar ' + expense.name">
+                      <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
+                    </button>
+                  </div>
                 </div>
               }
             }
@@ -389,47 +468,47 @@
 
       <!-- Variable Expenses Section -->
       <div class="expense-section" [class.expanded]="variableExpensesExpanded">
-        <div class="expense-section-hdr" (click)="variableExpensesExpanded = !variableExpensesExpanded">
+        <button type="button" class="expense-section-hdr" [attr.aria-expanded]="variableExpensesExpanded" (click)="variableExpensesExpanded = !variableExpensesExpanded">
           <div class="expense-section-left">
             <span>Gastos Variables</span>
             <span class="expense-count">({{ variableExpenses.length }})</span>
           </div>
           <span class="expense-section-total">{{ variableExpensesTotal | currencyMxn }}</span>
-          <ion-icon name="chevron-down-outline" class="chevron"></ion-icon>
-        </div>
+          <ion-icon aria-hidden="true" name="chevron-down-outline" class="chevron"></ion-icon>
+        </button>
         @if (variableExpensesExpanded) {
           <div class="expense-items">
             @for (expense of variableExpenses; track expense.id) {
               @if (editingExpenseId === expense.id) {
                 <div class="expense-edit-form">
                   <div class="form-row">
-                    <input type="text" [(ngModel)]="editExpense.name"/>
-                    <input appAmountInput [(ngModel)]="editExpense.amount"/>
+                    <input type="text" aria-label="Nombre" [(ngModel)]="editExpense.name"/>
+                    <input appAmountInput aria-label="Monto" [(ngModel)]="editExpense.amount"/>
                   </div>
                   <div class="form-row">
-                    <select [(ngModel)]="editExpense.type">
+                    <select aria-label="Tipo" [(ngModel)]="editExpense.type">
                       <option value="fixed">Fijo</option>
                       <option value="variable">Variable</option>
                     </select>
-                    <select [(ngModel)]="editExpense.category">
+                    <select aria-label="Categoría" [(ngModel)]="editExpense.category">
                       @for (cat of expenseCategories; track cat.value) {
                         <option [value]="cat.value">{{ cat.label }}</option>
                       }
                     </select>
                   </div>
                   <div class="form-btns-inline">
-                    <button class="btn-save" (click)="saveExpenseEdit()">
-                      <ion-icon name="checkmark-outline"></ion-icon>
+                    <button class="btn-save" aria-label="Guardar" (click)="saveExpenseEdit()">
+                      <ion-icon aria-hidden="true" name="checkmark-outline"></ion-icon>
                     </button>
-                    <button class="btn-cancel" (click)="cancelExpenseEdit()">
-                      <ion-icon name="close-outline"></ion-icon>
+                    <button class="btn-cancel" aria-label="Cancelar" (click)="cancelExpenseEdit()">
+                      <ion-icon aria-hidden="true" name="close-outline"></ion-icon>
                     </button>
                   </div>
                 </div>
               } @else {
-                <div class="expense-row">
+                <div class="expense-row with-actions">
                   <div class="expense-icon" [style.background]="getCategoryColor(expense.category)">
-                    <ion-icon [name]="getCategoryIcon(expense.category)"></ion-icon>
+                    <ion-icon aria-hidden="true" [name]="getCategoryIcon(expense.category)"></ion-icon>
                   </div>
                   <div class="expense-info">
                     <span class="expense-name">{{ expense.name }}</span>
@@ -437,19 +516,28 @@
                   </div>
                   <div class="expense-values">
                     <span class="expense-amt">{{ expense.amount | currencyMxn }}</span>
-                    <span class="expense-pct">{{ getExpensePercentage(expense) | number:'1.1-1' }}%</span>
+                    @if (household.isSharedExpense(expense.id)) {
+                      <span class="expense-pct my-share">Te toca {{ household.calculateMyShare(expense.amount, myIncome, partnerIncome) | currencyMxn }}</span>
+                    } @else {
+                      <span class="expense-pct">{{ getExpensePercentage(expense) | number:'1.1-1' }}%</span>
+                    }
                   </div>
-                  @if (household.isInHousehold()) {
-                    <button class="expense-share" [class.shared]="household.isSharedExpense(expense.id)" (click)="toggleShared(expense.id)" title="Compartir gasto">
-                      <ion-icon name="people-outline"></ion-icon>
+                  <div class="row-actions expense-actions">
+                    @if (household.isInHousehold()) {
+                      <button type="button" class="row-action expense-share" [class.shared]="household.isSharedExpense(expense.id)"
+                        [attr.aria-pressed]="household.isSharedExpense(expense.id)" [attr.aria-label]="'Compartir ' + expense.name + ' con tu pareja'"
+                        (click)="toggleShared(expense.id)">
+                        <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
+                        {{ household.isSharedExpense(expense.id) ? 'Compartido' : 'Compartir' }}
+                      </button>
+                    }
+                    <button type="button" class="row-action expense-edit" (click)="startEditExpense(expense)" [attr.aria-label]="'Editar ' + expense.name">
+                      <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
                     </button>
-                  }
-                  <button class="expense-edit" (click)="startEditExpense(expense)">
-                    <ion-icon name="create-outline"></ion-icon>
-                  </button>
-                  <button class="expense-del" (click)="deleteExpense(expense.id)">
-                    <ion-icon name="trash-outline"></ion-icon>
-                  </button>
+                    <button type="button" class="row-action danger expense-del" (click)="deleteExpense(expense)" [attr.aria-label]="'Borrar ' + expense.name">
+                      <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
+                    </button>
+                  </div>
                 </div>
               }
             }
@@ -457,17 +545,24 @@
         }
       </div>
     }
+
+    @if (!isHouseholdMode && expenses.expenses().length > 0) {
+      <a class="page-link" routerLink="/expenses">
+        Ver todos mis gastos
+        <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+      </a>
+    }
   </div>
 
   @if (!isHouseholdMode) {
   <!-- Savings Banner -->
   <div class="savings-banner">
     <div class="banner-row">
-      <ion-icon name="sparkles-outline"></ion-icon>
-      <span>Disponible para Ahorro</span>
+      <ion-icon aria-hidden="true" name="sparkles-outline"></ion-icon>
+      <span>Te queda al mes</span>
     </div>
     <div class="banner-amount">{{ availableSavings | currencyMxn }}</div>
-    <div class="banner-rate">{{ savingsRate | number:'1.0-0' }}% de tu ingreso</div>
+    <div class="banner-rate">{{ savingsRate | number:'1.0-0' }}% de tu ingreso{{ paycheck.savesSomething() ? ', antes de ahorrar' : '' }}</div>
   </div>
 
   <!-- Charts Card -->
@@ -479,16 +574,16 @@
           <p class="card-subtitle">{{ chartSubtitles[currentChart] }}</p>
         </div>
         <div class="charts-nav">
-          <button class="nav-arrow" (click)="prevChart()">
-            <ion-icon name="chevron-back-outline"></ion-icon>
+          <button class="nav-arrow" aria-label="Gráfica anterior" (click)="prevChart()">
+            <ion-icon aria-hidden="true" name="chevron-back-outline"></ion-icon>
           </button>
           <div class="dots">
             @for (i of [0, 1]; track i) {
               <span class="dot" [class.active]="currentChart === i"></span>
             }
           </div>
-          <button class="nav-arrow" (click)="nextChart()">
-            <ion-icon name="chevron-forward-outline"></ion-icon>
+          <button class="nav-arrow" aria-label="Gráfica siguiente" (click)="nextChart()">
+            <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
           </button>
         </div>
       </div>
@@ -507,7 +602,7 @@
         </svg>
         <div class="chart-center">
           <span class="chart-pct">{{ savingsRate | number:'1.0-0' }}%</span>
-          <span class="chart-lbl">Ahorro</span>
+          <span class="chart-lbl">Te queda</span>
         </div>
       </div>
 
@@ -533,13 +628,13 @@
 
       <div class="alloc-total">
         <div class="alloc-total-left">
-          <span class="alloc-total-label">💰 Total Disponible</span>
+          <span class="alloc-total-label">💰 Te queda al mes</span>
           <span class="alloc-total-pct">{{ savingsRate | number:'1.0-0' }}% de tus ingresos</span>
         </div>
         <span class="alloc-total-value">{{ availableSavings | currencyMxn }}</span>
       </div>
 
-      <div class="alloc-section-box emergency" (click)="onEmergenciaClick()">
+      <div class="alloc-section-box emergency" role="button" tabindex="0" (click)="onEmergenciaClick()" (keydown.enter)="onEmergenciaClick()">
         <div class="alloc-section-header">
           <div class="alloc-section-left">
             <span class="alloc-section-icon">🛡️</span>
@@ -547,7 +642,7 @@
               <span class="alloc-section-title">Fondo de Emergencia</span>
               <span class="alloc-section-subtitle">
                 @if (emergencyRecommendedPct > 0) {
-                  {{ emergencyRecommendedPct }}% de tu disponible · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
+                  {{ emergencyRecommendedPct }}% de lo que te queda{{ goalsAmount > 0 ? ' después de tus metas' : '' }} · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
                 } @else {
                   ✓ Meta alcanzada
                 }
@@ -556,20 +651,22 @@
           </div>
           <div class="alloc-section-right">
             <span class="alloc-section-amount">{{ emergencyAllocationAmount | currencyMxn }}</span>
-            <ion-icon name="chevron-forward-outline" class="alloc-arrow"></ion-icon>
+            <ion-icon aria-hidden="true" name="chevron-forward-outline" class="alloc-arrow"></ion-icon>
           </div>
         </div>
       </div>
 
-      <div class="alloc-section-box goals" (click)="onAhorrosClick()">
+      <div class="alloc-section-box goals" role="button" tabindex="0" (click)="onAhorrosClick()" (keydown.enter)="onAhorrosClick()">
         <div class="alloc-section-header">
           <div class="alloc-section-left">
             <span class="alloc-section-icon">🎯</span>
             <div class="alloc-section-info">
               <span class="alloc-section-title">Ahorros</span>
               <span class="alloc-section-subtitle">
-                @if (emergencyRecommendedPct < 100) {
-                  {{ 100 - emergencyRecommendedPct }}% de tu disponible · Corto y largo plazo
+                @if (goalsAmount > 0) {
+                  Ya apartas {{ goalsAmount | currencyMxn }} para tus metas
+                } @else if (emergencyRecommendedPct < 100) {
+                  {{ 100 - emergencyRecommendedPct }}% de lo que te queda · Corto y largo plazo
                 } @else {
                   Primero completa tu fondo de emergencia
                 }
@@ -578,7 +675,7 @@
           </div>
           <div class="alloc-section-right">
             <span class="alloc-section-amount">{{ longtermAllocationAmount | currencyMxn }}</span>
-            <ion-icon name="chevron-forward-outline" class="alloc-arrow"></ion-icon>
+            <ion-icon aria-hidden="true" name="chevron-forward-outline" class="alloc-arrow"></ion-icon>
           </div>
         </div>
       </div>

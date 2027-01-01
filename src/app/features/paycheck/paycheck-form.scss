@@ -1,0 +1,153 @@
+/* Shared by this page and its short forms. */
+.field {
+  display: block;
+  margin-top: 12px;
+}
+
+.field span,
+.field-label {
+  display: block;
+  margin: 12px 0 6px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: #374151;
+}
+
+.field span {
+  margin-top: 0;
+}
+
+input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 48px;
+  padding: 10px 14px;
+  border: 1px solid #6b7280;
+  border-radius: 10px;
+  background: white;
+  color: #1f2937;
+  font-family: inherit;
+  /* Under 16px iPhone zooms in when typing */
+  font-size: 1rem;
+}
+
+input:focus-visible {
+  outline: 3px solid #2563eb;
+  outline-offset: 1px;
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.chip {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d1d5db;
+  border-radius: 22px;
+  background: white;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.chip.active {
+  border-color: #1d4ed8;
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.primary-btn,
+.secondary-btn,
+.text-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 10px 16px;
+  border: none;
+  border-radius: 12px;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-btn {
+  background: #047857;
+  color: white;
+}
+
+.secondary-btn {
+  background: #dbeafe;
+  color: #1d4ed8;
+}
+
+.text-btn {
+  margin-top: 4px;
+  background: transparent;
+  color: #374151;
+}
+
+button[disabled] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.form-error {
+  margin: 12px 0 0;
+  font-size: 0.875rem;
+  color: #b91c1c;
+}
+
+.step {
+  margin: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--accent-strong);
+}
+
+h2[tabindex] {
+  margin: 0;
+  font-size: 1.375rem;
+  font-weight: 700;
+  outline: none;
+}
+
+.choices {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.choice {
+  min-height: 56px;
+  padding: 0 16px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: white;
+  color: #1f2937;
+  font-family: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.choice.active {
+  border: 2px solid #047857;
+}
