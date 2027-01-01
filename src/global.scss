@@ -19,6 +19,17 @@
 @import "@ionic/angular/css/text-transformation.css";
 @import "@ionic/angular/css/flex-utils.css";
 
+/* Ionic sets 1 on buttons, and two lines of text end up on top of each other */
+button,
+ion-button::part(native) {
+  line-height: 1.3;
+}
+
+/* Next to a long text, the text wraps and the icon keeps its size */
+ion-icon {
+  flex-shrink: 0;
+}
+
 /* =====================================================
    DESIGN TOKENS - Figma Design System
    ===================================================== */
@@ -674,6 +685,7 @@ app-register ion-datetime-button::part(native) {
    ===================================================== */
 .row-actions {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 12px;
   flex-shrink: 0;
@@ -681,6 +693,7 @@ app-register ion-datetime-button::part(native) {
 
 .row-action {
   display: inline-flex;
+  flex-shrink: 0;
   align-items: center;
   justify-content: center;
   gap: 6px;
@@ -871,7 +884,8 @@ ion-toolbar.page-toolbar {
 
 .card-amount {
   margin: 8px 0 0;
-  font-size: 2.25rem;
+  /* Large text on a narrow phone must not split the amount in two lines */
+  font-size: min(2.25rem, 10vw);
   font-weight: 700;
   line-height: 1.2;
   color: var(--accent-strong);

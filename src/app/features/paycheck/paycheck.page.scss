@@ -17,19 +17,21 @@ li {
 
 .item-main {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   gap: 10px;
 }
 
 .item-info {
-  flex: 1;
-  min-width: 0;
+  /* Room to read: what does not fit beside it goes below */
+  flex: 1 1 7rem;
 }
 
 .item-name,
 .item-detail {
   display: block;
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
 }
 
 .item-name,
@@ -48,7 +50,7 @@ li {
 }
 
 .free-amount {
-  font-size: 2.75rem;
+  font-size: min(2.75rem, 12vw);
 }
 
 .until {

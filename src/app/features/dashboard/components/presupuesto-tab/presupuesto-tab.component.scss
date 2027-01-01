@@ -71,7 +71,7 @@
 }
 
 .income-amount {
-  font-size: 2.25rem;
+  font-size: min(2.25rem, 10vw);
   font-weight: 700;
   color: #047857;
   margin-bottom: 8px;
@@ -186,6 +186,8 @@
 
 .income-item {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: flex-start;
   gap: 10px;
   padding: 10px 0;
@@ -207,8 +209,8 @@
 }
 
 .income-item-info {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  max-width: 100%;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -244,11 +246,12 @@
 
   .form-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
 
     input, select {
-      flex: 1;
+      flex: 1 1 6.5rem;
       min-width: 0;
       height: 40px;
       padding: 0 12px;
@@ -386,7 +389,7 @@
 }
 
 .expense-amount {
-  font-size: 2.25rem;
+  font-size: min(2.25rem, 10vw);
   font-weight: 700;
   color: #1d4ed8;
   margin-bottom: 8px;
@@ -517,8 +520,10 @@
   font-family: inherit;
   text-align: left;
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: center;
+  gap: 8px;
   padding: 14px 16px;
   font-size: 0.8rem;
   font-weight: 600;
@@ -545,6 +550,7 @@
 
 .expense-section-left {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 8px;
 }
@@ -568,6 +574,7 @@
 
 .expense-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   padding: 12px 0;
@@ -596,9 +603,10 @@
   }
 }
 
+/* When the longest word does not fit next to the amount, the amount goes below */
 .expense-info {
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  max-width: 100%;
 }
 
 .expense-name {
@@ -606,9 +614,7 @@
   font-size: 0.85rem;
   font-weight: 500;
   color: #1f2937;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  overflow-wrap: break-word;
 }
 
 .expense-cat {
@@ -618,6 +624,7 @@
 }
 
 .expense-values {
+  margin-left: auto;
   text-align: right;
   flex-shrink: 0;
   white-space: nowrap;
@@ -637,10 +644,6 @@
 }
 
 /* Actions sit on their own line so name and amount keep the full width */
-.expense-row.with-actions {
-  flex-wrap: wrap;
-}
-
 .expense-actions {
   width: 100%;
 
@@ -708,11 +711,12 @@
 
   .form-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
 
     input, select {
-      flex: 1;
+      flex: 1 1 6.5rem;
       min-width: 0;
       height: 40px;
       padding: 0 12px;
@@ -863,9 +867,14 @@
 .charts-card {
   .charts-header {
     display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
     align-items: center;
     justify-content: space-between;
     margin-bottom: 16px;
+    > :first-child {
+      flex: 1 1 0;
+    }
   }
 }
 
@@ -963,6 +972,7 @@
 
 .legend-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 10px;
   padding: 10px 12px;
@@ -998,6 +1008,7 @@
 }
 
 .legend-val {
+  margin-left: auto;
   font-size: 0.875rem;
   font-weight: 600;
   color: #1f2937;
@@ -1015,6 +1026,8 @@
 
 .alloc-total {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: center;
   background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%);
@@ -1079,12 +1092,15 @@
 
 .alloc-section-header {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   justify-content: space-between;
   align-items: flex-start;
 }
 
 .alloc-section-left {
   display: flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 10px;
 }
@@ -1112,6 +1128,7 @@
 
 .alloc-section-right {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: 8px;
 }
@@ -1131,6 +1148,7 @@
 
 .household-income-breakdown {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 8px;
   margin-top: 8px;
@@ -1182,6 +1200,7 @@
 
 .hh-split-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 8px;

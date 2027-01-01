@@ -462,6 +462,7 @@
 /* Mode Toggle */
 .mode-toggle {
   display: flex;
+  margin-left: auto;
   background: #f3f4f6;
   border-radius: 8px;
   padding: 3px;
@@ -493,6 +494,7 @@
 /* Allocation Card */
 .allocation-card {
   .card-header-row {
+    flex-wrap: wrap;
     margin-bottom: 16px;
   }
 }
@@ -984,6 +986,8 @@
 
 .cancellable-item {
   display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   align-items: center;
   justify-content: space-between;
   padding: 12px;
@@ -996,8 +1000,8 @@
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1;
-  min-width: 0;
+  flex: 1 1 0;
+  max-width: 100%;
 }
 
 .cancellable-icon {
@@ -1015,9 +1019,7 @@
   font-size: 0.9rem;
   font-weight: 600;
   color: #1f2937;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: break-word;
 }
 
 .cancellable-meta {
@@ -1027,6 +1029,7 @@
 
 .cancellable-right {
   display: flex;
+  margin-left: auto;
   align-items: center;
   gap: 8px;
 }
