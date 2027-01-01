@@ -22,6 +22,7 @@ async function persona(nombre, correo) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
+  p.on('console', (m) => { if (/content security policy/i.test(m.text())) erroresJs.push(`${nombre}: ${m.text().slice(0, 200)}`); });
   const texto = () => p.innerText('body');
   const yo = {
     nombre, correo, p, texto,
@@ -201,6 +202,22 @@ try {
     await beto.p.locator('ion-button', { hasText: 'Salir del hogar' }).click();
     await beto.p.locator('ion-alert button').last().click();
     return hasta(async () => (await nombres(beto)) === 'Luz' && (await nombres(ana)) === 'Regalo sorpresa,Renta');
+  });
+  await paso('Cerrar sesión, aun sin conexión, no deja nada de la persona en el teléfono', async () => {
+    await ana.abrir('/settings');
+    await ana.p.evaluate(() => { window.memoriaAnterior = true; });
+    await ana.p.route('**/auth/v1/logout**', (r) => r.abort());
+    await ana.p.getByText('Cerrar Sesión').last().click();
+    await ana.p.locator('ion-alert button').last().click();
+    await ana.p.waitForURL((u) => u.pathname === '/auth/login');
+    const queda = () => ana.p.evaluate(() => !!window.memoriaAnterior || Object.keys(localStorage).some((k) => k.includes('auth-token')));
+    if (!(await hasta(async () => !(await queda())))) return false;
+    await ana.abrir('/dashboard');
+    return hasta(async () => ana.p.url().includes('/auth/login'));
+  });
+  await paso('La app pone sus cabeceras de seguridad', async () => {
+    const c = (await fetch(URL_APP + '/')).headers;
+    return /script-src 'self'(;|$)/.test(c.get('content-security-policy')) && c.get('x-frame-options') === 'DENY';
   });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {

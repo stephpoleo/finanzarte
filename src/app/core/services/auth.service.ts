@@ -63,7 +63,12 @@ export class AuthService {
       }
 
       // Listen for auth changes
-      this.supabase.client.auth.onAuthStateChange((_event, session) => {
+      this.supabase.client.auth.onAuthStateChange((event, session) => {
+        // Also covers signing out from another tab.
+        if (event === 'SIGNED_OUT' && this.currentUser()) {
+          this.leaveApp();
+          return;
+        }
         this.currentSession.set(session);
         this.currentUser.set(session?.user ?? null);
       });
@@ -146,9 +151,22 @@ export class AuthService {
     } catch (error) {
       console.error('Sign out error:', error);
     }
+    this.leaveApp();
+  }
+
+  /** Reloads the app so the next person on this device finds nothing in memory. */
+  private leaveApp(): void {
     this.currentUser.set(null);
     this.currentSession.set(null);
-    this.router.navigate(['/auth/login']);
+    // Without connection Supabase keeps the session stored on the device.
+    Object.keys(localStorage)
+      .filter(key => /^sb-.+-auth-token/.test(key))
+      .forEach(key => localStorage.removeItem(key));
+    // The back button could bring back the previous page as it was.
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) window.location.reload();
+    });
+    window.location.replace('/auth/login');
   }
 
   async resetPassword(email: string): Promise<{ error: AuthError | null }> {
