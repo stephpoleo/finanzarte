@@ -57,7 +57,7 @@ import { AuthService } from '../../../core/services/auth.service';
                 <ion-item lines="none" class="input-item">
                   <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                   <ion-input type="password" formControlName="password"
-                    placeholder="Nueva contraseña (mínimo 6)" autocomplete="new-password">
+                    placeholder="Nueva contraseña (mínimo 8)" autocomplete="new-password">
                     <ion-input-password-toggle slot="end"></ion-input-password-toggle>
                   </ion-input>
                 </ion-item>
@@ -233,7 +233,7 @@ export class ResetPasswordPage implements OnInit {
   ) {
     addIcons({ lockClosedOutline });
     this.form = this.fb.group({
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', [Validators.required]],
     });
   }
