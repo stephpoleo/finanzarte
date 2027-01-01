@@ -86,6 +86,18 @@ try {
     await entrada.click();
     return texto.includes('Puedes gastar') && texto.includes('$5,750.00') && sol.libre('$5,750.00');
   });
+  await paso('Lo que sobra al mes se llama igual en todo el inicio y en Emergencia', async () => {
+    await sol.abrir('/dashboard');
+    const banner = await sol.p.locator('.savings-banner').innerText();
+    const grafica = await sol.p.locator('.legend-row', { hasText: 'Te queda al mes' }).innerText();
+    const reparto = await sol.p.locator('.alloc-total').innerText();
+    const inicio = await sol.p.locator('app-presupuesto-tab').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    const emergencia = await sol.p.locator('app-emergencia-tab').innerText();
+    await sol.abrir('/quincena');
+    return [banner, grafica, reparto].every((t) => t.includes('Te queda al mes') && t.includes('$13,500.00'))
+      && emergencia.includes('de lo que te queda') && !/disponible/i.test(inicio + emergencia);
+  });
   const verPorQue = async (q) => { await q.boton('Ver por qué').click(); await q.ve('Apartamos'); };
   await paso('Mover un gasto a la otra quincena cambia solo ese', async () => {
     await verPorQue(sol);

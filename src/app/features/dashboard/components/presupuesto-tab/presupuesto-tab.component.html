@@ -529,7 +529,7 @@
   <div class="savings-banner">
     <div class="banner-row">
       <ion-icon aria-hidden="true" name="sparkles-outline"></ion-icon>
-      <span>Disponible para Ahorro</span>
+      <span>Te queda al mes</span>
     </div>
     <div class="banner-amount">{{ availableSavings | currencyMxn }}</div>
     <div class="banner-rate">{{ savingsRate | number:'1.0-0' }}% de tu ingreso</div>
@@ -572,7 +572,7 @@
         </svg>
         <div class="chart-center">
           <span class="chart-pct">{{ savingsRate | number:'1.0-0' }}%</span>
-          <span class="chart-lbl">Ahorro</span>
+          <span class="chart-lbl">Te queda</span>
         </div>
       </div>
 
@@ -598,7 +598,7 @@
 
       <div class="alloc-total">
         <div class="alloc-total-left">
-          <span class="alloc-total-label">💰 Total Disponible</span>
+          <span class="alloc-total-label">💰 Te queda al mes</span>
           <span class="alloc-total-pct">{{ savingsRate | number:'1.0-0' }}% de tus ingresos</span>
         </div>
         <span class="alloc-total-value">{{ availableSavings | currencyMxn }}</span>
@@ -612,7 +612,7 @@
               <span class="alloc-section-title">Fondo de Emergencia</span>
               <span class="alloc-section-subtitle">
                 @if (emergencyRecommendedPct > 0) {
-                  {{ emergencyRecommendedPct }}% de tu disponible · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
+                  {{ emergencyRecommendedPct }}% de lo que te queda · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
                 } @else {
                   ✓ Meta alcanzada
                 }
@@ -634,7 +634,7 @@
               <span class="alloc-section-title">Ahorros</span>
               <span class="alloc-section-subtitle">
                 @if (emergencyRecommendedPct < 100) {
-                  {{ 100 - emergencyRecommendedPct }}% de tu disponible · Corto y largo plazo
+                  {{ 100 - emergencyRecommendedPct }}% de lo que te queda · Corto y largo plazo
                 } @else {
                   Primero completa tu fondo de emergencia
                 }

@@ -595,7 +595,7 @@ export class PresupuestoTabComponent implements OnInit {
     if (this.currentChart === 0) {
       return [
         { label: 'Gastos', value: this.totalExpenses, color: '#60a5fa' },
-        { label: 'Disponible', value: this.availableSavings, color: '#10b981' }
+        { label: 'Te queda al mes', value: this.availableSavings, color: '#10b981' }
       ].filter(item => item.value > 0);
     } else {
       const items = this.getExpensesByCategory().map(item => ({
