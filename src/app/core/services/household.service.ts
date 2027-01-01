@@ -60,6 +60,14 @@ export class HouseholdService {
     return this.membersData().find(m => m.user_id !== userId) || null;
   });
 
+  /** Invitations the user can still act on: alone in a household they can switch, paired they cannot. */
+  actionableInvitations = computed(() => {
+    const household = this.householdData();
+    if (!household) return this.loadStatus() === 'ready' ? this.pendingInvitations() : [];
+    if (this.membersData().length !== 1) return [];
+    return this.pendingInvitations().filter(i => i.household_id !== household.id);
+  });
+
   splitMode = computed(() => this.householdData()?.expense_split_mode || 'proportional');
 
   /** Check if an expense is shared */
@@ -405,6 +413,54 @@ export class HouseholdService {
 
     await this.loadHousehold();
     this.invitationsData.update(invs => invs.filter(i => i.id !== invitationId));
+    return { error: null };
+  }
+
+  /**
+   * Leave the user's own household, where they are alone, and join the inviter's.
+   * Everything is checked again first: the partner may have just done the same.
+   */
+  async switchToInvitation(invitationId: string): Promise<{ error: Error | null }> {
+    const access = this.env.checkAccess();
+    if (access.mode === 'error') return { error: access.error };
+
+    if (access.mode === 'prod') {
+      const household = this.householdData();
+      if (!household) return this.acceptInvitation(invitationId);
+
+      const [members, invitation] = await Promise.all([
+        this.supabase.client
+          .from('household_members')
+          .select('user_id')
+          .eq('household_id', household.id),
+        this.supabase.client
+          .from('household_invitations')
+          .select('id')
+          .eq('id', invitationId)
+          .eq('status', 'pending')
+      ]);
+
+      if (members.error || invitation.error) {
+        return { error: new Error('No pudimos comprobar los hogares. Intenta de nuevo.') };
+      }
+      if (members.data.length !== 1) {
+        await this.loadHousehold();
+        return { error: new Error('Tu pareja ya se unió a tu hogar') };
+      }
+      if (!invitation.data.length) {
+        await this.loadInvitations();
+        return { error: new Error('Esa invitación ya no está disponible') };
+      }
+    }
+
+    const left = await this.leaveHousehold();
+    if (left.error) return left;
+
+    const { error } = await this.acceptInvitation(invitationId);
+    if (error) {
+      await this.loadInvitations();
+      return { error: new Error(`Saliste de tu hogar, pero no pudimos unirte al otro: ${error.message}`) };
+    }
     return { error: null };
   }
 

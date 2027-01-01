@@ -165,6 +165,20 @@ import { ExpenseSplitMode } from '../../models/household.model';
                 <span class="household-name">{{ household.household()?.name }}</span>
               </div>
 
+              <!-- Both partners created a household -->
+              @for (inv of household.actionableInvitations(); track inv.id) {
+                <div class="crossed-card">
+                  <strong>Tu pareja te invitó a su hogar</strong>
+                  <p>Para compartir sus finanzas, los dos deben estar en el mismo. Hay que borrar uno: pónganse de acuerdo en cuál.</p>
+                  <ion-button expand="block" size="small" (click)="switchHousehold(inv.id)" [disabled]="isSwitching()">
+                    Borrar el mío y unirme al suyo
+                  </ion-button>
+                  <ion-button expand="block" size="small" fill="outline" (click)="keepHousehold(inv.id)" [disabled]="isSwitching()">
+                    Quedarme en el mío
+                  </ion-button>
+                </div>
+              }
+
               <!-- Partner Info -->
               @if (household.partner()) {
                 <div class="partner-row">
@@ -388,6 +402,19 @@ import { ExpenseSplitMode } from '../../models/household.model';
       font-size: 0.9rem;
     }
 
+    .crossed-card {
+      padding: 12px;
+      background: #fffbeb;
+      color: #1f2937;
+      border-radius: 10px;
+      font-size: 0.875rem;
+    }
+
+    .crossed-card p {
+      margin: 4px 0 8px;
+      font-size: 0.8rem;
+    }
+
     .invite-section {
       display: flex;
       flex-direction: column;
@@ -468,6 +495,7 @@ export class SettingsPage implements OnInit {
   fullName = '';
   inviteEmail = '';
   isSaving = signal(false);
+  isSwitching = signal(false);
 
   constructor(
     public auth: AuthService,
@@ -617,6 +645,43 @@ export class SettingsPage implements OnInit {
     const toast = await this.toastController.create({
       message: error ? error.message : 'Invitación rechazada',
       duration: 2000,
+      color: error ? 'danger' : 'success'
+    });
+    await toast.present();
+  }
+
+  async switchHousehold(id: string): Promise<void> {
+    const name = this.household.household()?.name || 'Mi Hogar';
+    const alert = await this.alertController.create({
+      header: `¿Borrar "${name}"?`,
+      message: 'Te unirás al hogar de tu pareja. Tus ingresos, gastos y metas se conservan, pero tendrás que volver a marcar tus gastos compartidos.',
+      buttons: [
+        { text: 'Cancelar', role: 'cancel' },
+        {
+          text: 'Borrar y unirme',
+          role: 'destructive',
+          handler: async () => {
+            this.isSwitching.set(true);
+            const { error } = await this.household.switchToInvitation(id);
+            this.isSwitching.set(false);
+            const toast = await this.toastController.create({
+              message: error ? error.message : 'Te uniste al hogar de tu pareja',
+              duration: error ? 4000 : 2000,
+              color: error ? 'danger' : 'success'
+            });
+            await toast.present();
+          }
+        }
+      ]
+    });
+    await alert.present();
+  }
+
+  async keepHousehold(id: string): Promise<void> {
+    const { error } = await this.household.declineInvitation(id);
+    const toast = await this.toastController.create({
+      message: error ? error.message : 'Te quedas en tu hogar. Si aún no invitas a tu pareja, hazlo aquí.',
+      duration: 4000,
       color: error ? 'danger' : 'success'
     });
     await toast.present();

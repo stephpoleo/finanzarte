@@ -156,13 +156,6 @@ export class DashboardPage implements OnInit {
     return 0; // Final milestone reached
   }
 
-  /** Settings only offers to accept an invitation to users without a household. */
-  get showInvitationNotice(): boolean {
-    return this.household.loadStatus() === 'ready'
-      && !this.household.isInHousehold()
-      && this.household.pendingInvitations().length > 0;
-  }
-
   goToSettings(): void {
     this.router.navigate(['/settings']);
   }
