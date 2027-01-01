@@ -39,26 +39,25 @@ type Kind = 'same' | 'two' | 'varies';
       @if (!source()) {
         <p class="step">Pregunta 1 de 3</p>
       }
-      <h2 #title tabindex="-1">¿Cada cuándo te pagan?</h2>
       @if (payslipAmount()) {
+        <h2 #title tabindex="-1" id="frequency-question">¿Cada cuándo te pagan?</h2>
         <p class="card-note" role="status">Leímos que cobras {{ amount | currencyMxn }}. Solo falta este dato.</p>
+      } @else {
+        <h2 #title tabindex="-1">¿Cómo te pagan?</h2>
+        <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono y no lo guardamos.</p>
+        <input #file type="file" hidden multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf" (change)="readFiles(file)" />
+        <button type="button" class="primary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
+        @if (message()) {
+          <p class="form-error" role="alert">{{ message() }}</p>
+        }
+        <p class="card-note">Con uno basta. Si cobras distinto en cada pago, elige dos o más a la vez.</p>
+        <h3 class="by-hand" id="frequency-question">O sin recibo: ¿Cada cuándo te pagan?</h3>
       }
-      <div class="choices">
+      <div class="choices" role="group" aria-labelledby="frequency-question">
         @for (f of frequencies; track f.value) {
           <button type="button" class="choice" [class.active]="source() && frequency() === f.value" (click)="choose(f.value)">{{ f.label }}</button>
         }
       </div>
-      @if (!payslipAmount()) {
-        <div class="payslip">
-          <p class="card-note" id="payslip-note">¿Tienes tu recibo de nómina en XML o PDF? Llenamos esto por ti. Se lee en tu teléfono y no lo guardamos.</p>
-          @if (message()) {
-            <p class="form-error" role="alert">{{ message() }}</p>
-          }
-          <input #file type="file" hidden multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf" (change)="readFiles(file)" />
-          <button type="button" class="secondary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
-          <p class="card-note">Si cobras distinto en cada pago, elige dos o más recibos a la vez.</p>
-        </div>
-      }
       <button type="button" class="text-btn" (click)="cancelled.emit()">{{ source() ? 'Cancelar' : 'Ahora no' }}</button>
     } @else {
       <form (ngSubmit)="save()">
@@ -108,14 +107,13 @@ type Kind = 'same' | 'two' | 'varies';
     }
   `,
   styles: [`
-    .payslip {
-      margin-top: 20px;
-      padding-top: 12px;
+    .by-hand {
+      margin: 20px 0 0;
+      padding-top: 16px;
       border-top: 1px solid #e5e7eb;
-    }
-
-    .payslip .secondary-btn {
-      margin-top: 10px;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1f2937;
     }
   `],
   styleUrl: './paycheck-form.scss'

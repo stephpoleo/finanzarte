@@ -91,7 +91,7 @@ try {
     await p.locator('ion-button.submit-button').click();
     await hasta(() => p.evaluate(() => Object.keys(localStorage).some((k) => k.includes('auth-token'))));
     await abrir('/quincena');
-    const bien = await boton('Usar mi recibo de nómina').isVisible();
+    const bien = (await pagina.getByRole('button').first().innerText()) === 'Usar mi recibo de nómina' && (await ve('de ahí sacamos cada cuándo y cuánto cobras'));
     await foto('1-opcion');
     return bien;
   });
