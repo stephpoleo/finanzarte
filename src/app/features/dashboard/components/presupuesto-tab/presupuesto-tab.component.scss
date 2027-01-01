@@ -246,11 +246,12 @@
 
   .form-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
 
     input, select {
-      flex: 1;
+      flex: 1 1 6.5rem;
       min-width: 0;
       height: 40px;
       padding: 0 12px;
@@ -710,11 +711,12 @@
 
   .form-row {
     display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     margin-bottom: 8px;
 
     input, select {
-      flex: 1;
+      flex: 1 1 6.5rem;
       min-width: 0;
       height: 40px;
       padding: 0 12px;
@@ -870,6 +872,9 @@
     align-items: center;
     justify-content: space-between;
     margin-bottom: 16px;
+    > :first-child {
+      flex: 1 1 0;
+    }
   }
 }
 
