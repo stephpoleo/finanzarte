@@ -27,6 +27,8 @@ import {
 } from 'ionicons/icons';
 
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
+import { IncomeSourceService } from '../../../../core/services/income-source.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { CancellableExpenseService } from '../../../../core/services/cancellable-expense.service';
 import { FinancialRatesService } from '../../../../core/services/financial-rates.service';
 import { EmergencyAllocationService } from '../../../../core/services/emergency-allocation.service';
@@ -153,7 +155,9 @@ export class EmergenciaTabComponent implements OnInit {
     public cancellableExpenses: CancellableExpenseService,
     public ratesService: FinancialRatesService,
     public allocationService: EmergencyAllocationService,
-    private confirmDelete: ConfirmDeleteService
+    private confirmDelete: ConfirmDeleteService,
+    private paycheck: PaycheckService,
+    private incomeSources: IncomeSourceService
   ) {
     addIcons({
       shieldCheckmarkOutline,
@@ -207,11 +211,9 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   // Getters/setters synced with UserSettingsService
-  get emergencyMonthlyIncome(): number { return this.userSettings.emergencyMonthlyIncome(); }
-  set emergencyMonthlyIncome(value: number) { this.userSettings.updateEmergencySettings({ emergency_monthly_income: value }); }
-
-  get emergencyMonthlyExpenses(): number { return this.userSettings.emergencyMonthlyExpenses(); }
-  set emergencyMonthlyExpenses(value: number) { this.userSettings.updateEmergencySettings({ emergency_monthly_expenses: value }); }
+  // Live totals: the saved copy only changes when the budget tab is edited.
+  get emergencyMonthlyIncome(): number { return this.incomeSources.totalIncome(); }
+  get emergencyMonthlyExpenses(): number { return this.paycheck.monthlyExpenses(); }
 
   get emergencyCurrentSavings(): number { return this.userSettings.emergencyCurrentSavings(); }
   set emergencyCurrentSavings(value: number) { this.userSettings.updateEmergencySettings({ emergency_current_savings: value }); }
@@ -304,7 +306,8 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   isMilestoneDone(milestone: EmergencyMilestone): boolean {
-    return this.emergencyCurrentSavings >= this.getMilestoneTarget(milestone);
+    const target = this.getMilestoneTarget(milestone);
+    return target > 0 && this.emergencyCurrentSavings >= target;
   }
 
   getMilestoneProgress(milestone: EmergencyMilestone): number {

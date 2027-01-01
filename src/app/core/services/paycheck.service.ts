@@ -79,6 +79,10 @@ export class PaycheckService {
 
   debtPayment = computed(() => monthlyToCycle(this.debts.totalMinimumPayment(), this.cycle()));
 
+  /** The user's part of the whole month, debts included. Every tab uses this same total. */
+  monthlyExpenses = computed(() => toCents(this.sum(i => i.monthly) + this.debts.totalMinimumPayment()));
+  monthlyLeft = computed(() => Math.max(0, toCents(this.incomeSources.totalIncome() - this.monthlyExpenses())));
+
   /** The user's part of everything: their expenses, their share of the couple's and their debts */
   committed = computed(() => toCents(this.sum(i => i.mine) + this.debtPayment()));
 

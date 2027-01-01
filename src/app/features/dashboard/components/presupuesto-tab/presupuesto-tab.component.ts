@@ -686,7 +686,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   // Sync emergency settings when income/expenses change
-  /** Emergencia and Ahorros read these saved totals, so they follow every expense change. */
+  /** Keeps the saved totals at hand. The tabs calculate their own from PaycheckService. */
   syncEmergencySettings(): void {
     this.userSettings.updateEmergencySettings({
       emergency_monthly_income: this.totalIncome,

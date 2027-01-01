@@ -25,8 +25,6 @@ import {
   homeOutline,
   peopleOutline,
   addOutline,
-  checkmarkOutline,
-  closeOutline,
   exitOutline
 } from 'ionicons/icons';
 import { AuthService } from '../../core/services/auth.service';
@@ -123,12 +121,6 @@ import { ExpenseSplitMode } from '../../models/household.model';
           } @else if (!household.isInHousehold()) {
             <!-- No household yet -->
             <div class="household-empty">
-              <p class="household-desc">Vincula tu cuenta con tu pareja para ver ingresos combinados y distribuir gastos compartidos.</p>
-              <ion-button expand="block" fill="outline" (click)="createHousehold()">
-                <ion-icon aria-hidden="true" name="add-outline" slot="start"></ion-icon>
-                Crear hogar
-              </ion-button>
-
               @if (household.pendingInvitations().length > 0) {
                 <div class="invitations-section">
                   <h4>Invitaciones pendientes</h4>
@@ -139,17 +131,22 @@ import { ExpenseSplitMode } from '../../models/household.model';
                         <span class="invitation-household">te invitó a "{{ inv.household_name || 'Hogar' }}"</span>
                       </div>
                       <div class="invitation-actions">
-                        <ion-button size="small" color="success" aria-label="Aceptar invitación" (click)="acceptInvitation(inv.id)">
-                          <ion-icon aria-hidden="true" name="checkmark-outline" slot="icon-only"></ion-icon>
+                        <ion-button size="small" (click)="acceptInvitation(inv.id)">
+                          Aceptar
                         </ion-button>
-                        <ion-button size="small" color="danger" fill="outline" aria-label="Rechazar invitación" (click)="declineInvitation(inv.id)">
-                          <ion-icon aria-hidden="true" name="close-outline" slot="icon-only"></ion-icon>
+                        <ion-button size="small" color="danger" fill="outline" (click)="declineInvitation(inv.id)">
+                          Rechazar
                         </ion-button>
                       </div>
                     </div>
                   }
                 </div>
               }
+              <p class="household-desc">Vincula tu cuenta con tu pareja para ver ingresos combinados y distribuir gastos compartidos.</p>
+              <ion-button expand="block" fill="outline" (click)="createHousehold()">
+                <ion-icon aria-hidden="true" name="add-outline" slot="start"></ion-icon>
+                Crear hogar
+              </ion-button>
             </div>
           } @else {
             <!-- Has household -->
@@ -303,7 +300,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
     }
 
     .invitations-section {
-      margin-top: 16px;
+      margin: 12px 0 16px;
       text-align: left;
     }
 
@@ -315,8 +312,10 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
     .invitation-card {
       display: flex;
+      flex-wrap: wrap;
       justify-content: space-between;
       align-items: center;
+      gap: 8px;
       padding: 10px;
       background: #f0f9ff;
       border-radius: 10px;
@@ -451,7 +450,7 @@ export class SettingsPage implements OnInit {
     private alertController: AlertController,
     private toastController: ToastController
   ) {
-    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, arrowBackOutline, homeOutline, peopleOutline, addOutline, checkmarkOutline, closeOutline, exitOutline });
+    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, arrowBackOutline, homeOutline, peopleOutline, addOutline, exitOutline });
   }
 
   async ngOnInit(): Promise<void> {

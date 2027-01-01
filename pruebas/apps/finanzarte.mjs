@@ -112,7 +112,7 @@ try {
   await beto.foto('1-tablero-con-invitacion');
   await paso('Beto acepta la invitación', async () => {
     await beto.abrir('/settings');
-    await beto.p.locator('.invitation-actions ion-button').first().click();
+    await beto.p.locator('.invitation-actions ion-button', { hasText: 'Aceptar' }).click();
     return hasta(async () => (await api(beto.token, 'GET', 'household_members?select=*')).datos.length === 2);
   });
   await paso('Cada quien ve el nombre de su pareja', async () => {

@@ -46,7 +46,7 @@
       <div class="emergency-rec">
         <span class="rec-label">Recomendación para ahorro</span>
         <span class="rec-pct">{{ emergencyRecommendedPct }}% de lo que te queda</span>
-        <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}/mes</span>
+        <span class="rec-amount">{{ emergencyRecommendedAmount | currencyMxn }}<wbr>/mes</span>
       </div>
     </div>
 
@@ -62,7 +62,11 @@
     <!-- Milestones Card -->
     <div class="card">
       <h3 class="card-title">Metas de Emergencia</h3>
-      <p class="card-subtitle">Basado en tus {{ emergencyBaseLabel }} mensuales de {{ emergencyBase | currencyMxn }}</p>
+      @if (emergencyBase > 0) {
+        <p class="card-subtitle">Basado en tus {{ emergencyBaseLabel }} mensuales de {{ emergencyBase | currencyMxn }}</p>
+      } @else {
+        <p class="card-subtitle">Anota tus {{ emergencyBaseLabel }} en Presupuesto para calcular tus metas.</p>
+      }
       <div class="milestones">
         @for (milestone of emergencyMilestones; track milestone.label) {
           <div class="milestone" [class.done]="isMilestoneDone(milestone)" [class.current]="getNextMilestone()?.label === milestone.label">

@@ -119,7 +119,7 @@ import { AuthService } from '../../../core/services/auth.service';
                 <ion-input
                   type="password"
                   formControlName="password"
-                  placeholder="Contraseña (mínimo 8)"
+                  placeholder="Contraseña"
                   autocomplete="new-password"
                 >
                   <ion-input-password-toggle
@@ -133,7 +133,7 @@ import { AuthService } from '../../../core/services/auth.service';
                 <ion-input
                   type="password"
                   formControlName="confirmPassword"
-                  placeholder="Confirmar contraseña"
+                  placeholder="Repite contraseña"
                   autocomplete="new-password"
                 >
                   <ion-input-password-toggle
@@ -141,6 +141,8 @@ import { AuthService } from '../../../core/services/auth.service';
                   ></ion-input-password-toggle>
                 </ion-input>
               </ion-item>
+
+              <p class="password-hint">La contraseña lleva al menos 8 caracteres.</p>
 
               @if (errorMessage()) {
                 <ion-text color="danger" class="error-text">
@@ -344,6 +346,12 @@ import { AuthService } from '../../../core/services/auth.service';
 
       ion-input-password-toggle::part(icon) {
         color: #4361ee;
+      }
+
+      .password-hint {
+        margin: 0 0 12px;
+        color: #4b5563;
+        font-size: 0.8125rem;
       }
 
       .error-text,

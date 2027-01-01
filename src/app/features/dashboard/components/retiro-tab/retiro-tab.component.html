@@ -66,7 +66,9 @@
       <div class="progress-fill" [style.width.%]="retFundProgress"></div>
     </div>
     <p class="analysis-hint">
-      @if (retTotalFund >= retRecommendedFund) {
+      @if (retRecommendedFund <= 0) {
+        Escribe cuánto apartas al mes para tu retiro y te decimos si alcanza
+      } @else if (retTotalFund >= retRecommendedFund) {
         ✓ Tu plan está en camino a cumplir las recomendaciones
       } @else {
         Considera aumentar tu contribución mensual

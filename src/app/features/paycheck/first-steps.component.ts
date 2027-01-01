@@ -25,7 +25,7 @@ import { QuickExpenseComponent } from './quick-expense.component';
           </ul>
         }
         <app-quick-expense />
-        <button type="button" class="primary-btn" (click)="finished.emit()">Ver cuánto me queda</button>
+        <button type="button" class="primary-btn" [disabled]="finishing()" (click)="finish()">Ver cuánto me queda</button>
       }
     </section>
   `,
@@ -59,7 +59,21 @@ export class FirstStepsComponent {
   finished = output<void>();
 
   private title = viewChild<ElementRef<HTMLElement>>('title');
+  private quick = viewChild(QuickExpenseComponent);
   hasIncome = signal(false);
+  finishing = signal(false);
+
+  /** An expense written without touching "Agregar gasto" counts too: losing it would inflate what is left. */
+  async finish(): Promise<void> {
+    const quick = this.quick();
+    if (quick?.hasDraft()) {
+      this.finishing.set(true);
+      await quick.add();
+      this.finishing.set(false);
+      if (quick.hasDraft()) return; // Not saved: its message says why
+    }
+    this.finished.emit();
+  }
 
   askExpenses(): void {
     this.hasIncome.set(true);
