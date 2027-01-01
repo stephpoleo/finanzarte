@@ -257,6 +257,7 @@ export class ExpenseFormPage implements OnInit {
     this.isSaving.set(true);
 
     let error: Error | null = null;
+    let savedExpenseId = this.expenseId;
 
     if (this.isEditing() && this.expenseId) {
       const result = await this.expenseService.updateExpense(this.expenseId, {
@@ -274,6 +275,7 @@ export class ExpenseFormPage implements OnInit {
         category: this.category
       });
       error = result.error;
+      savedExpenseId = result.data?.id ?? null;
     }
 
     this.isSaving.set(false);
@@ -293,11 +295,10 @@ export class ExpenseFormPage implements OnInit {
     if (!error) {
       // Toggle shared status if in a household
       if (this.household.isInHousehold()) {
-        const expenseId = this.expenseId || this.expenseService.expenses()[this.expenseService.expenses().length - 1]?.id;
-        if (expenseId) {
-          const currentlyShared = this.household.isSharedExpense(expenseId);
+        if (savedExpenseId) {
+          const currentlyShared = this.household.isSharedExpense(savedExpenseId);
           if (this.isShared !== currentlyShared) {
-            await this.household.toggleSharedExpense(expenseId);
+            await this.household.toggleSharedExpense(savedExpenseId);
           }
         }
       }
