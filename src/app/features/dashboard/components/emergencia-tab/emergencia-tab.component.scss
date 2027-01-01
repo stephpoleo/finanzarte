@@ -705,23 +705,25 @@
   border-radius: 6px;
 }
 
-.instrument-footer {
-  margin-top: 12px;
-  text-align: center;
+.sofipo-protection {
+  font-size: 0.7rem;
+  line-height: 1.3;
+  color: #374151;
+  margin-top: 6px;
 }
 
-.ipab-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+.protection-note {
+  display: flex;
+  gap: 8px;
+  margin: 12px 0 0;
   font-size: 0.75rem;
-  color: #047857;
-  background: #ecfdf5;
-  padding: 6px 12px;
-  border-radius: 20px;
+  line-height: 1.4;
+  color: #4b5563;
 
   ion-icon {
-    font-size: 14px;
+    flex-shrink: 0;
+    font-size: 16px;
+    margin-top: 1px;
   }
 }
 
