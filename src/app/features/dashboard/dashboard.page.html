@@ -70,6 +70,20 @@
     }
 
     @if (activeTab === 'presupuesto') {
+      @if (paycheck.ready()) {
+        <button type="button" class="paycheck-entry" (click)="goToPaycheck()">
+          <ion-icon aria-hidden="true" [name]="paycheck.closing() ? 'checkmark-circle-outline' : 'calendar-outline'"></ion-icon>
+          <span>
+            <strong>{{ incomeSources.incomeSources().length ? 'Tu quincena' : 'Arma tu primera quincena' }}</strong>
+            @if (!incomeSources.incomeSources().length) {
+              <span>Tres preguntas y sabes cuánto te queda libre.</span>
+            } @else {
+              <span>{{ paycheck.quincena().start | quincena }}. {{ paycheck.closing() ? 'Corte listo.' : 'Falta tu corte.' }}</span>
+            }
+          </span>
+          <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+        </button>
+      }
       <app-presupuesto-tab
         (navigateToEmergencia)="navigateToTab('emergencia')"
         (navigateToAhorros)="navigateToTab('ahorros')">

@@ -41,6 +41,9 @@ export class DebtService {
 
   debts = computed(() => this.debtsData());
 
+  /** False until a load succeeds: an empty list may just be a failed one. */
+  loaded = signal(false);
+
   activeDebts = computed(() =>
     this.debtsData().filter(d => !d.is_paid_off)
   );
@@ -93,6 +96,7 @@ export class DebtService {
   ) {
     if (this.env.isDevMode) {
       this.debtsData.set([...MOCK_DEBTS]);
+      this.loaded.set(true);
     }
   }
 
@@ -116,10 +120,12 @@ export class DebtService {
 
     if (error) {
       console.error('Error loading debts:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.debtsData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 

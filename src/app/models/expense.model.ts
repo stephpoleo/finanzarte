@@ -12,6 +12,9 @@ export type ExpenseCategory =
   | 'education'
   | 'other';
 
+/** Half of the month in which an expense is paid; 'both' splits it in two equal parts. */
+export type PayPeriod = 'first' | 'second' | 'both';
+
 export interface Expense {
   id: string;
   user_id: string;
@@ -19,6 +22,8 @@ export interface Expense {
   amount: number;
   type: ExpenseType;
   category: ExpenseCategory;
+  /** Missing means 'both' */
+  pay_period?: PayPeriod;
   created_at: string;
   updated_at: string;
 }

@@ -12,6 +12,9 @@ export class IncomeSourceService {
 
   incomeSources = computed(() => this.incomeSourcesData());
 
+  /** False until a load succeeds: an empty list may just be a failed one. */
+  loaded = signal(false);
+
   totalIncome = computed(() =>
     this.incomeSourcesData().reduce((sum, s) => sum + toMonthlyAmount(s), 0)
   );
@@ -22,6 +25,7 @@ export class IncomeSourceService {
   ) {
     if (this.env.isDevMode) {
       this.incomeSourcesData.set([...MOCK_INCOME_SOURCES]);
+      this.loaded.set(true);
     }
   }
 
@@ -45,10 +49,12 @@ export class IncomeSourceService {
 
     if (error) {
       console.error('Error loading income sources:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.incomeSourcesData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 

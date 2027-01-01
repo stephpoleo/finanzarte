@@ -25,7 +25,10 @@ import {
   personOutline,
   peopleOutline,
   flameOutline,
-  mailOutline
+  mailOutline,
+  calendarOutline,
+  checkmarkCircleOutline,
+  chevronForwardOutline
 } from 'ionicons/icons';
 
 import { ProfileService } from '../../core/services/profile.service';
@@ -40,6 +43,8 @@ import { CancellableExpenseService } from '../../core/services/cancellable-expen
 import { ShortTermGoalService } from '../../core/services/short-term-goal.service';
 import { HouseholdService } from '../../core/services/household.service';
 import { DebtService } from '../../core/services/debt.service';
+import { PaycheckService } from '../../core/services/paycheck.service';
+import { QuincenaPipe } from '../../shared/pipes/quincena.pipe';
 
 import { PresupuestoTabComponent } from './components/presupuesto-tab/presupuesto-tab.component';
 import { DeudasTabComponent } from './components/deudas-tab/deudas-tab.component';
@@ -61,6 +66,7 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
     IonRefresher,
     IonRefresherContent,
     IonIcon,
+    QuincenaPipe,
     PresupuestoTabComponent,
     DeudasTabComponent,
     EmergenciaTabComponent,
@@ -79,7 +85,7 @@ export class DashboardPage implements OnInit {
   constructor(
     private auth: AuthService,
     private profile: ProfileService,
-    private incomeSources: IncomeSourceService,
+    public incomeSources: IncomeSourceService,
     private expenses: ExpenseService,
     private savingsGoals: SavingsGoalService,
     private investments: InvestmentService,
@@ -88,7 +94,8 @@ export class DashboardPage implements OnInit {
     private shortTermGoals: ShortTermGoalService,
     private debts: DebtService,
     private router: Router,
-    public household: HouseholdService
+    public household: HouseholdService,
+    public paycheck: PaycheckService
   ) {
     addIcons({
       menuOutline,
@@ -103,12 +110,36 @@ export class DashboardPage implements OnInit {
       personOutline,
       peopleOutline,
       flameOutline,
-      mailOutline
+      mailOutline,
+      calendarOutline,
+      checkmarkCircleOutline,
+      chevronForwardOutline
     });
   }
 
   async ngOnInit(): Promise<void> {
     await this.loadData();
+    this.welcomeNewUser();
+  }
+
+  /** Someone with nothing saved starts with three questions, only once per device. */
+  private welcomeNewUser(): void {
+    const isNew = this.paycheck.ready()
+      && !this.incomeSources.incomeSources().length
+      && !this.expenses.expenses().length
+      && !this.household.isInHousehold()
+      && !this.household.pendingInvitations().length;
+    const userId = this.auth.user()?.id;
+    if (!isNew || !userId || this.router.url !== '/dashboard') return;
+
+    const key = `finanzarte-inicio-${userId}`;
+    try {
+      if (localStorage.getItem(key)) return;
+      localStorage.setItem(key, '1');
+    } catch {
+      return; // Without storage it would come back every time.
+    }
+    this.goToPaycheck();
   }
 
   // Expenses can change on their own page; the saved totals must follow.
@@ -135,7 +166,8 @@ export class DashboardPage implements OnInit {
       this.shortTermGoals.loadGoals(),
       this.household.loadHousehold(),
       this.household.loadInvitations(),
-      this.debts.loadDebts()
+      this.debts.loadDebts(),
+      this.paycheck.loadRecords()
     ]);
   }
 
@@ -168,6 +200,10 @@ export class DashboardPage implements OnInit {
       if (monthsCovered < m.months) return m.recommendedPercentage;
     }
     return 0; // Final milestone reached
+  }
+
+  goToPaycheck(): void {
+    this.router.navigate(['/quincena']);
   }
 
   goToSettings(): void {

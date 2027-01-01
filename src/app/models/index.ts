@@ -10,3 +10,4 @@ export * from './emergency-allocation.model';
 export * from './short-term-goal.model';
 export * from './household.model';
 export * from './debt.model';
+export * from './paycheck.model';

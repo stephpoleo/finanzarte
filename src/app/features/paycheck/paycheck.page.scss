@@ -1,0 +1,120 @@
+h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+ul {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+li {
+  padding: 12px 0;
+  border-top: 1px solid #f3f4f6;
+}
+
+.item-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.item-info {
+  flex: 1;
+  min-width: 0;
+}
+
+.item-name,
+.item-detail {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+.item-name,
+.item-amount {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.item-detail {
+  font-size: 0.75rem;
+  color: #4b5563;
+}
+
+.item-edit {
+  padding: 0 0 4px;
+}
+
+/* Money is what people look for first */
+input[name='income'] {
+  font-size: 1.5rem;
+  font-weight: 700;
+}
+
+.settle-text {
+  margin: 12px 0 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.settle-text::first-letter,
+.card-note::first-letter {
+  text-transform: uppercase;
+}
+
+.settle-text + .card-amount {
+  margin-top: 0;
+}
+
+.settle-even {
+  margin: 12px 0 0;
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--accent-strong);
+}
+
+.indigo-btn {
+  background: var(--accent-strong);
+}
+
+.result.short {
+  --accent: #dc2626;
+  --accent-strong: #b91c1c;
+  --accent-soft: #fee2e2;
+}
+
+.closed {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 0 0;
+  padding: 12px;
+  border-radius: 12px;
+  background: #d1fae5;
+  color: #065f46;
+  font-size: 0.875rem;
+
+  ion-icon {
+    flex-shrink: 0;
+    font-size: 24px;
+  }
+}
+
+.previous {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 0.875rem;
+}
+
+.invite {
+  width: 100%;
+  margin: 0;
+  border: none;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}

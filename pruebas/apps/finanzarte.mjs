@@ -45,6 +45,9 @@ async function persona(nombre, correo) {
       await p.locator('ion-button.submit-button').click();
       const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
       yo.token = s?.access_token; yo.id = s?.user?.id;
+      // Al entrar por primera vez, el inicio lleva a las tres preguntas de la quincena.
+      await yo.abrir('/dashboard');
+      await p.waitForURL((u) => u.pathname === '/quincena');
       await yo.abrir('/dashboard');
       return yo.token && p.url().includes('/dashboard');
     },

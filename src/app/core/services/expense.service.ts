@@ -2,7 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
 import { AnalyticsService } from './analytics.service';
-import { Expense, ExpenseType, ExpenseCategory } from '../../models';
+import { Expense, ExpenseType, ExpenseCategory, PayPeriod } from '../../models';
 import { MOCK_EXPENSES } from '../../data/mock-data';
 
 @Injectable({
@@ -12,6 +12,9 @@ export class ExpenseService {
   private expensesData = signal<Expense[]>([]);
 
   expenses = computed(() => this.expensesData());
+
+  /** False until a load succeeds: an empty list may just be a failed one. */
+  loaded = signal(false);
 
   fixedExpenses = computed(() =>
     this.expensesData().filter(e => e.type === 'fixed')
@@ -40,6 +43,7 @@ export class ExpenseService {
   ) {
     if (this.env.isDevMode) {
       this.expensesData.set([...MOCK_EXPENSES]);
+      this.loaded.set(true);
     }
   }
 
@@ -63,10 +67,12 @@ export class ExpenseService {
 
     if (error) {
       console.error('Error loading expenses:', error);
+      this.loaded.set(false);
       return [];
     }
 
     this.expensesData.set(data || []);
+    this.loaded.set(true);
     return data || [];
   }
 
@@ -75,6 +81,7 @@ export class ExpenseService {
     amount: number;
     type: ExpenseType;
     category: ExpenseCategory;
+    pay_period?: PayPeriod;
   }): Promise<{ data: Expense | null; error: Error | null }> {
     const access = this.env.checkAccess();
     const now = new Date().toISOString();
@@ -87,6 +94,7 @@ export class ExpenseService {
         amount: expense.amount,
         type: expense.type,
         category: expense.category,
+        pay_period: expense.pay_period,
         created_at: now,
         updated_at: now
       };
@@ -105,7 +113,8 @@ export class ExpenseService {
         name: expense.name,
         amount: expense.amount,
         type: expense.type,
-        category: expense.category
+        category: expense.category,
+        ...(expense.pay_period ? { pay_period: expense.pay_period } : {})
       })
       .select()
       .single();

@@ -109,6 +109,21 @@ try {
   });
   await otra.close();
 
+  const nueva = await abrirNavegador();
+  await registrar(nueva, 'Sol Prueba', 'sol@prueba.test');
+  await abrir(nueva, '/dashboard');
+  await nueva.waitForURL((u) => u.pathname === '/quincena');
+  const pulsar = (nombre) => nueva.locator('app-first-steps').getByRole('button', { name: nombre }).click();
+  await revisar(nueva, 'Preguntas 1');
+  await pulsar('Cada quincena');
+  await pulsar('Seguir'); // sin monto: muestra el error
+  await revisar(nueva, 'Preguntas 2');
+  await nueva.locator('input[name=income]').fill('12000');
+  await pulsar('Seguir');
+  await pulsar('Renta');
+  await revisar(nueva, 'Preguntas 3');
+  await nueva.close();
+
   for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
   await publico.close();
 
@@ -151,7 +166,19 @@ try {
     await abrir(p, ruta);
     await revisar(p, pantalla);
   }
+  const abrirQuincena = async () => {
+    await abrir(p, '/quincena');
+    await p.getByLabel('Cambiar cuándo se paga Renta').click();
+    await p.locator('app-paycheck').getByRole('button', { name: 'Falta un gasto' }).click();
+  };
+  await abrirQuincena();
+  await revisar(p, 'Quincena con formularios');
   await p.emulateMedia({ colorScheme: 'dark' });
+  await abrirQuincena();
+  await revisar(p, 'Quincena en modo oscuro');
+  await p.locator('app-paycheck').getByRole('button', { name: 'Listo' }).click();
+  await p.locator('app-paycheck .closed').waitFor();
+  await revisar(p, 'Quincena cerrada');
   for (const [pantalla, ruta] of [['Presupuesto', '/dashboard'], ['Gastos', '/expenses'], ['Editar gasto', `/expenses/edit/${ana.renta}`], ['Metas', '/savings'],
     ['Detalle de meta', `/savings/${ana.meta}`], ['Sueldo', '/salary'], ['Configuración', '/settings']]) {
     await abrir(p, ruta);
