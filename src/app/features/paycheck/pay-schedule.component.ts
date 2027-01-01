@@ -3,21 +3,57 @@ import { FormsModule } from '@angular/forms';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { IncomeFrequency, IncomeSource, PaySchedule } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
+import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
+import { isComplete, PayslipError, PayslipResult } from './payslip';
+import { readPayslips } from './payslip-reader';
 
 type Kind = 'same' | 'two' | 'varies';
 
-/** How often and how much the user gets paid. They answer it once. */
+/** How often and how much the user gets paid. They answer it once, or a payslip does. */
 @Component({
   selector: 'app-pay-schedule',
   standalone: true,
-  imports: [FormsModule, AmountInputDirective],
+  imports: [FormsModule, AmountInputDirective, CurrencyMxnPipe],
   template: `
-    @if (!frequencyChosen()) {
+    @if (confirming()) {
+      <p class="step">Leímos tu recibo</p>
+      <h2 #title tabindex="-1">
+        @if (kind() === 'two') {
+          Cobras {{ amount | currencyMxn }} el día 15 y {{ monthEndAmount | currencyMxn }} a fin de mes, ¿es correcto?
+        } @else {
+          Cobras {{ kind() === 'varies' ? 'al menos ' : '' }}{{ amount | currencyMxn }} {{ unit() }}{{ frequency() === 'weekly' ? ', el ' + weekdayName() : '' }}, ¿es correcto?
+        }
+      </h2>
+      @if (kind() === 'varies') {
+        <p class="card-note">Tus recibos traen montos distintos. Calculamos con el menor para que no te falte.</p>
+      }
+      @for (note of notes(); track note) {
+        <p class="card-note">{{ note }}</p>
+      }
+      @if (message()) {
+        <p class="form-error" role="alert">{{ message() }}</p>
+      }
+      <button type="button" class="primary-btn" [disabled]="saving()" (click)="save()">Sí, es correcto</button>
+      <button type="button" class="text-btn" [disabled]="saving()" (click)="correct()">Corregir</button>
+    } @else if (!frequencyChosen()) {
       @if (!source()) {
         <p class="step">Pregunta 1 de 3</p>
       }
-      <h2 #title tabindex="-1">¿Cada cuándo te pagan?</h2>
-      <div class="choices">
+      @if (payslipAmount()) {
+        <h2 #title tabindex="-1" id="frequency-question">¿Cada cuándo te pagan?</h2>
+        <p class="card-note" role="status">Leímos que cobras {{ amount | currencyMxn }}. Solo falta este dato.</p>
+      } @else {
+        <h2 #title tabindex="-1">¿Cómo te pagan?</h2>
+        <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono y no lo guardamos.</p>
+        <input #file type="file" hidden multiple accept=".xml,.pdf,text/xml,application/xml,application/pdf" (change)="readFiles(file)" />
+        <button type="button" class="primary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
+        @if (message()) {
+          <p class="form-error" role="alert">{{ message() }}</p>
+        }
+        <p class="card-note">Con uno basta. Si cobras distinto en cada pago, elige dos o más a la vez.</p>
+        <h3 class="by-hand" id="frequency-question">O sin recibo: ¿Cada cuándo te pagan?</h3>
+      }
+      <div class="choices" role="group" aria-labelledby="frequency-question">
         @for (f of frequencies; track f.value) {
           <button type="button" class="choice" [class.active]="source() && frequency() === f.value" (click)="choose(f.value)">{{ f.label }}</button>
         }
@@ -30,6 +66,9 @@ type Kind = 'same' | 'two' | 'varies';
         }
         <h2 #title tabindex="-1" id="amount-question">¿Cuánto te pagan {{ unit() }}?</h2>
         <p class="card-note">Lo que llega a tu cuenta, ya sin impuestos. Lo guardas una sola vez.</p>
+        @if (missing()) {
+          <p class="card-note" role="status">{{ missing() }}</p>
+        }
 
         <div class="choices kinds" role="group" aria-label="¿Cobras lo mismo en cada pago?">
           @for (k of kinds(); track k.value) {
@@ -63,10 +102,20 @@ type Kind = 'same' | 'two' | 'varies';
           <p class="form-error" role="alert">{{ message() }}</p>
         }
         <button type="submit" class="primary-btn" [disabled]="saving()">{{ source() ? 'Guardar' : 'Seguir' }}</button>
-        <button type="button" class="text-btn" (click)="frequencyChosen.set(false)">Atrás</button>
+        <button type="button" class="text-btn" (click)="back()">Atrás</button>
       </form>
     }
   `,
+  styles: [`
+    .by-hand {
+      margin: 20px 0 0;
+      padding-top: 16px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 1rem;
+      font-weight: 600;
+      color: #1f2937;
+    }
+  `],
   styleUrl: './paycheck-form.scss'
 })
 export class PayScheduleComponent implements OnInit {
@@ -88,6 +137,15 @@ export class PayScheduleComponent implements OnInit {
   saving = signal(false);
   message = signal('');
 
+  reading = signal(false);
+  /** Everything was in the payslip, and the user only has to say yes */
+  confirming = signal(false);
+  /** The payslip said how much but not how often */
+  payslipAmount = signal(false);
+  /** What the payslip did not say, to ask only for that */
+  missing = signal('');
+  notes = signal<string[]>([]);
+
   frequencies: { value: IncomeFrequency; label: string }[] = [
     { value: 'weekly', label: 'Cada semana' },
     { value: 'biweekly', label: 'Cada quincena' },
@@ -105,6 +163,8 @@ export class PayScheduleComponent implements OnInit {
   ];
 
   unit = computed(() => ({ weekly: 'cada semana', biweekly: 'cada quincena', monthly: 'al mes', annual: 'al año' })[this.frequency()]);
+
+  weekdayName = computed(() => this.weekdays.find(d => d.value === this.weekday())?.label.toLowerCase());
 
   kinds = computed<{ value: Kind; label: string }[]>(() => [
     { value: 'same', label: 'Siempre lo mismo' },
@@ -124,11 +184,65 @@ export class PayScheduleComponent implements OnInit {
 
   choose(frequency: IncomeFrequency): void {
     // A monthly amount is not a weekly one: it has to be written again.
-    if (frequency !== this.frequency()) this.amount = this.monthEndAmount = 0;
+    if (frequency !== this.frequency() && !this.payslipAmount()) this.amount = this.monthEndAmount = 0;
+    this.payslipAmount.set(false);
+    this.message.set('');
     this.frequency.set(frequency);
     if (this.kind() === 'two' && frequency !== 'biweekly') this.kind.set('same');
     this.frequencyChosen.set(true);
-    // Moves the focus to the new question, so a screen reader announces it.
+    this.focusTitle();
+  }
+
+  back(): void {
+    this.frequencyChosen.set(false);
+    this.missing.set('');
+    this.message.set('');
+    this.focusTitle();
+  }
+
+  async readFiles(input: HTMLInputElement): Promise<void> {
+    const files = Array.from(input.files ?? []);
+    input.value = ''; // so the same file can be chosen again
+    if (!files.length || this.reading()) return;
+    this.reading.set(true);
+    this.message.set('');
+    try {
+      this.fill(await readPayslips(files));
+    } catch (error) {
+      this.message.set(error instanceof PayslipError ? error.message : 'No pudimos leer este archivo. Elige tú cada cuándo te pagan.');
+    }
+    this.reading.set(false);
+  }
+
+  /** Nothing is saved until the user confirms. */
+  private fill(read: PayslipResult): void {
+    this.amount = read.amount ?? 0;
+    this.monthEndAmount = read.monthEndAmount ?? 0;
+    this.kind.set(read.varies ? 'varies' : read.monthEndAmount !== null ? 'two' : 'same');
+    this.notes.set(read.notes);
+    this.weekday.set(read.weekday ?? this.source()?.pay_weekday ?? 5);
+    if (read.frequency) this.frequency.set(read.frequency);
+
+    if (isComplete(read)) {
+      this.confirming.set(true);
+    } else if (read.frequency) {
+      this.missing.set(read.amount === null ? 'Tu recibo no dice claro cuánto llega a tu cuenta. Escríbelo aquí.' : 'Leímos el monto de tu recibo. Solo falta el día.');
+      this.frequencyChosen.set(true);
+    } else {
+      this.payslipAmount.set(true);
+    }
+    this.focusTitle();
+  }
+
+  correct(): void {
+    this.confirming.set(false);
+    this.message.set('');
+    this.frequencyChosen.set(true);
+    this.focusTitle();
+  }
+
+  /** Moves the focus to the new question, so a screen reader announces it. */
+  private focusTitle(): void {
     setTimeout(() => this.title()?.nativeElement.focus());
   }
 

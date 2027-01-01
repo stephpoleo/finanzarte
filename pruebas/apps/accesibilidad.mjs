@@ -186,6 +186,15 @@ try {
   await nueva.waitForURL((u) => u.pathname === '/quincena');
   const pulsar = (nombre) => nueva.locator('app-first-steps').getByRole('button', { name: nombre }).click();
   await revisar(nueva, 'Preguntas 1');
+  const recibo = (texto) => nueva.locator('app-first-steps input[type=file]').setInputFiles({ name: 'recibo.xml', mimeType: 'text/xml', buffer: Buffer.from(texto) });
+  await recibo('<factura/>');
+  await nueva.getByRole('alert').waitFor();
+  await revisar(nueva, 'Archivo que no es un recibo');
+  await recibo(`<n:Nomina xmlns:n="http://www.sat.gob.mx/nomina12" TipoNomina="O" FechaPago="2027-01-15" TotalPercepciones="7500"><n:Receptor PeriodicidadPago="04"/></n:Nomina>`);
+  await nueva.getByRole('button', { name: 'Sí, es correcto' }).waitFor();
+  await revisar(nueva, 'Confirmar el recibo');
+  await pulsar('Corregir');
+  await pulsar('Atrás');
   await pulsar('Cada quincena');
   await pulsar('Dos montos distintos');
   await pulsar('Seguir'); // sin monto: muestra el error
