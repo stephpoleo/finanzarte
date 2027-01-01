@@ -48,7 +48,6 @@ export class AccountDeletionService {
     if (error) return;
 
     await alert.onDidDismiss();
-    // A full reload leaves nothing of the deleted account in memory.
-    window.location.assign('/auth/login');
+    this.auth.leaveApp();
   }
 }

@@ -66,7 +66,12 @@ export class AuthService {
       }
 
       // Listen for auth changes
-      this.supabase.client.auth.onAuthStateChange((_event, session) => {
+      this.supabase.client.auth.onAuthStateChange((event, session) => {
+        // Also covers signing out from another tab.
+        if (event === 'SIGNED_OUT' && this.currentUser()) {
+          this.leaveApp();
+          return;
+        }
         this.currentSession.set(session);
         this.currentUser.set(session?.user ?? null);
       });
@@ -151,9 +156,26 @@ export class AuthService {
     } catch (error) {
       console.error('Sign out error:', error);
     }
+    this.leaveApp();
+  }
+
+  private forgetSession(): void {
+    Object.keys(localStorage)
+      .filter(key => /^sb-.+-auth-token/.test(key))
+      .forEach(key => localStorage.removeItem(key));
+  }
+
+  /** Reloads the app so the next person on this device finds nothing in memory. */
+  leaveApp(): void {
     this.currentUser.set(null);
     this.currentSession.set(null);
-    this.router.navigate(['/auth/login']);
+    // Without connection Supabase keeps the session stored on the device.
+    this.forgetSession();
+    // The back button could bring back the previous page as it was.
+    window.addEventListener('pageshow', event => {
+      if (event.persisted) window.location.reload();
+    });
+    window.location.replace('/auth/login');
   }
 
   async resetPassword(email: string): Promise<{ error: AuthError | null }> {
@@ -206,7 +228,10 @@ export class AuthService {
     }
   }
 
-  /** Deletes the account and everything in it, and closes the session on this device. */
+  /**
+   * Deletes the account and everything in it. Then call leaveApp: signing out
+   * here would reload the page before the person sees that it worked.
+   */
   async deleteAccount(): Promise<{ error: Error | null }> {
     if ((environment as any).devMode) return { error: null };
 
@@ -219,8 +244,7 @@ export class AuthService {
     }
 
     localStorage.removeItem(`finanzarte-semana-${userId}`);
-    // The account is already gone: a failure here must not look like a failed deletion.
-    await this.supabase.client.auth.signOut({ scope: 'local' }).catch(() => undefined);
+    this.forgetSession();
     return { error: null };
   }
 

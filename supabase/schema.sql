@@ -48,7 +48,7 @@ BEGIN
   );
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger to create profile on signup
 DROP TRIGGER IF EXISTS on_auth_user_created ON auth.users;
@@ -210,25 +210,47 @@ ALTER TABLE savings_goals ENABLE ROW LEVEL SECURITY;
 -- Policies for savings_goals (personal goals: user_id match)
 DROP POLICY IF EXISTS "Users can view own savings goals" ON savings_goals;
 CREATE POLICY "Users can view own savings goals" ON savings_goals
-  FOR SELECT USING (
+  FOR SELECT TO authenticated USING (
     auth.uid() = user_id
     OR household_id = get_user_household_id(auth.uid())
   );
 
 DROP POLICY IF EXISTS "Users can insert own savings goals" ON savings_goals;
 CREATE POLICY "Users can insert own savings goals" ON savings_goals
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK (
+    auth.uid() = user_id
+    AND (household_id IS NULL OR household_id = get_user_household_id(auth.uid()))
+  );
 
 DROP POLICY IF EXISTS "Users can update own savings goals" ON savings_goals;
 CREATE POLICY "Users can update own savings goals" ON savings_goals
-  FOR UPDATE USING (
+  FOR UPDATE TO authenticated USING (
     auth.uid() = user_id
+    OR household_id = get_user_household_id(auth.uid())
+  ) WITH CHECK (
+    (auth.uid() = user_id AND household_id IS NULL)
     OR household_id = get_user_household_id(auth.uid())
   );
 
 DROP POLICY IF EXISTS "Users can delete own savings goals" ON savings_goals;
 CREATE POLICY "Users can delete own savings goals" ON savings_goals
-  FOR DELETE USING (auth.uid() = user_id);
+  FOR DELETE TO authenticated USING (auth.uid() = user_id);
+
+-- Una meta nunca cambia de dueño.
+CREATE OR REPLACE FUNCTION keep_goal_owner()
+RETURNS TRIGGER AS $$
+BEGIN
+  IF NEW.user_id IS DISTINCT FROM OLD.user_id THEN
+    RAISE EXCEPTION 'Una meta no puede cambiar de dueño';
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql SET search_path = '';
+
+DROP TRIGGER IF EXISTS on_goal_owner_change ON savings_goals;
+CREATE TRIGGER on_goal_owner_change
+  BEFORE UPDATE ON savings_goals
+  FOR EACH ROW EXECUTE FUNCTION keep_goal_owner();
 
 -- Index for faster queries
 CREATE INDEX IF NOT EXISTS idx_savings_goals_user_id ON savings_goals(user_id);
@@ -254,7 +276,7 @@ ALTER TABLE savings_deposits ENABLE ROW LEVEL SECURITY;
 -- Policies for savings_deposits
 DROP POLICY IF EXISTS "Users can view own deposits" ON savings_deposits;
 CREATE POLICY "Users can view own deposits" ON savings_deposits
-  FOR SELECT USING (
+  FOR SELECT TO authenticated USING (
     auth.uid() = user_id
     OR goal_id IN (
       SELECT id FROM savings_goals
@@ -264,15 +286,20 @@ CREATE POLICY "Users can view own deposits" ON savings_deposits
 
 DROP POLICY IF EXISTS "Users can insert own deposits" ON savings_deposits;
 CREATE POLICY "Users can insert own deposits" ON savings_deposits
-  FOR INSERT WITH CHECK (auth.uid() = user_id);
+  FOR INSERT TO authenticated WITH CHECK (
+    auth.uid() = user_id AND goal_id IN (SELECT id FROM savings_goals)
+  );
 
 DROP POLICY IF EXISTS "Users can update own deposits" ON savings_deposits;
 CREATE POLICY "Users can update own deposits" ON savings_deposits
-  FOR UPDATE USING (auth.uid() = user_id);
+  FOR UPDATE TO authenticated USING (auth.uid() = user_id)
+  WITH CHECK (
+    auth.uid() = user_id AND goal_id IN (SELECT id FROM savings_goals)
+  );
 
 DROP POLICY IF EXISTS "Users can delete own deposits" ON savings_deposits;
 CREATE POLICY "Users can delete own deposits" ON savings_deposits
-  FOR DELETE USING (auth.uid() = user_id);
+  FOR DELETE TO authenticated USING (auth.uid() = user_id);
 
 -- Index for faster queries
 CREATE INDEX IF NOT EXISTS idx_savings_deposits_goal_id ON savings_deposits(goal_id);
@@ -457,7 +484,7 @@ BEGIN
   VALUES (NEW.id);
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger to create default settings
 DROP TRIGGER IF EXISTS on_auth_user_created_settings ON auth.users;
@@ -567,7 +594,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END;
-$$ LANGUAGE plpgsql SECURITY DEFINER;
+$$ LANGUAGE plpgsql SECURITY DEFINER SET search_path = public, pg_temp;
 
 -- Trigger for auto-updating goal amounts
 DROP TRIGGER IF EXISTS on_deposit_change ON savings_deposits;
@@ -988,8 +1015,7 @@ CREATE OR REPLACE FUNCTION get_user_id_by_email(p_email TEXT)
 RETURNS UUID AS $$
   SELECT id FROM auth.users WHERE email = lower(trim(p_email)) LIMIT 1;
 $$ LANGUAGE sql SECURITY DEFINER STABLE;
-REVOKE EXECUTE ON FUNCTION get_user_id_by_email(TEXT) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION get_user_id_by_email(TEXT) TO authenticated;
+REVOKE EXECUTE ON FUNCTION get_user_id_by_email(TEXT) FROM PUBLIC, anon, authenticated;
 
 -- Function to get household income summary (SECURITY DEFINER to bypass RLS)
 CREATE OR REPLACE FUNCTION get_household_income_summary(p_household_id UUID)

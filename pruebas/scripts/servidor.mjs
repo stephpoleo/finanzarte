@@ -8,7 +8,7 @@ import crypto from 'node:crypto';
 import pg from 'pg';
 const { types } = pg;
 
-export function iniciar(pool, W, puerto) {
+export function iniciar(pool, W, puerto, cabeceras = {}) {
   types.setTypeParser(1700, parseFloat);
   types.setTypeParser(20, Number);
   types.setTypeParser(1082, (x) => x);
@@ -239,7 +239,7 @@ export function iniciar(pool, W, puerto) {
             '.svg': 'image/svg+xml',
             '.json': 'application/json',
           };
-          s.writeHead(200, { 'content-type': m[path.extname(f)] || 'application/octet-stream' });
+          s.writeHead(200, { ...cabeceras, 'content-type': m[path.extname(f)] || 'application/octet-stream' });
           fs.createReadStream(f).pipe(s);
         } catch (e) {
           send(500, { message: e.message, msg: e.message });

@@ -30,6 +30,7 @@ async function persona(nombre, correo) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
+  p.on('console', (m) => { if (/content security policy/i.test(m.text())) erroresJs.push(`${nombre}: ${m.text().slice(0, 200)}`); });
   const texto = () => p.innerText('body');
   const yo = {
     nombre, correo, p, texto,
@@ -234,6 +235,27 @@ try {
     const resumen = await api(extra.token, 'POST', 'rpc/get_household_income_summary', { p_household_id: hogar });
     return !entra.ok && !resumen.ok;
   });
+  const saldo = async (id) => (await pool.query('select current_amount from savings_goals where id = $1', [id])).rows[0].current_amount;
+  const crearMeta = async (yo, hogar) => (await api(yo.token, 'POST', 'savings_goals', { user_id: yo.id, name: 'Viaje', target_amount: 1000, household_id: hogar })).datos;
+  await paso('Metas: la pareja aporta a la meta común, pero no se queda con ella', async () => {
+    const [meta] = await crearMeta(ana, hogarId);
+    await api(beto.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: beto.id, amount: 50 });
+    await api(beto.token, 'PATCH', 'savings_goals?id=eq.' + meta.id, { user_id: beto.id, household_id: null });
+    const fila = (await pool.query('select * from savings_goals where id = $1', [meta.id])).rows[0];
+    return fila.current_amount === 50 && fila.user_id === ana.id && fila.household_id === hogarId;
+  });
+  await paso('Metas: una extraña no cambia saldos ni mete metas en otro hogar', async () => {
+    const [meta] = await crearMeta(ana, null);
+    const [suya] = await crearMeta(extra, null);
+    await api(extra.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: extra.id, amount: -40 });
+    const [deposito] = (await api(extra.token, 'POST', 'savings_deposits', { goal_id: suya.id, user_id: extra.id, amount: 30 })).datos;
+    await api(extra.token, 'PATCH', 'savings_deposits?id=eq.' + deposito.id, { goal_id: meta.id });
+    await api(extra.token, 'DELETE', 'savings_deposits?id=eq.' + deposito.id);
+    const intrusa = await api(extra.token, 'POST', 'savings_goals', { user_id: extra.id, name: 'Intrusa', target_amount: 1, household_id: hogarId });
+    return (await saldo(meta.id)) === 0 && !intrusa.ok;
+  });
+  await paso('Nadie puede averiguar si un correo tiene cuenta', async () =>
+    !(await api(extra.token, 'POST', 'rpc/get_user_id_by_email', { p_email: 'ana@prueba.test' })).ok);
   await paso('Al salir del hogar, ambos dejan de ver los gastos del otro', async () => {
     await beto.abrir('/dashboard');
     await beto.p.locator('.settings-btn').click();
@@ -348,7 +370,10 @@ try {
     await api(vieja.token, 'POST', 'income_sources', { user_id: vieja.id, name: 'Sueldo', amount: 1, frequency: 'monthly' });
     const resto = async () => (await pool.query(`select (select count(*)::int from auth.users) u, (select count(*)::int from expenses where user_id <> $1) g,
       (select count(*)::int from income_sources where user_id <> $1) i`, [vieja.id])).rows[0];
+    const lasMetas = async () => (await pool.query('select id, household_id h, current_amount m from savings_goals order by id')).rows;
     const antes = await resto();
+    // Queda todo igual, menos la meta de Vieja y los 5 que aportó a la de Beto.
+    const metasEsperadas = (await lasMetas()).filter((m) => m.id !== suya).map((m) => (m.id === deBeto ? { ...m, m: m.m - 5 } : m));
 
     await vieja.abrir('/settings');
     await vieja.p.locator('ion-button.delete-account').click();
@@ -370,11 +395,11 @@ try {
       if (rows[0].n) throw new Error(`quedaron datos en ${t}`);
     }
     const despues = await resto();
-    const metas = (await pool.query('select id, household_id h, current_amount m from savings_goals')).rows;
+    const metas = await lasMetas();
     const quedan = (await api(beto.token, 'GET', 'household_members?select=*')).datos.length;
     if (despues.u !== antes.u - 1 || despues.g !== antes.g || despues.i !== antes.i || quedan !== 1
-      || metas.length !== 1 || metas[0].id !== deBeto || metas[0].h !== hogar || metas[0].m !== 10)
-      throw new Error(JSON.stringify({ antes, despues, quedan, metas, deBeto, hogar }));
+      || JSON.stringify(metas) !== JSON.stringify(metasEsperadas))
+      throw new Error(JSON.stringify({ antes, despues, quedan, metas, metasEsperadas }));
     return true;
   });
   await paso('Eliminar cuenta: sin sesión no se puede', async () => {
@@ -388,6 +413,22 @@ try {
     await extra.p.locator('ion-alert input').fill('ELIMINAR');
     await extra.p.locator('ion-alert button', { hasText: 'Eliminar' }).last().click();
     return (await extra.ve('No pudimos eliminar tu cuenta')) && !!(await meta(extra));
+  });
+  await paso('Cerrar sesión, aun sin conexión, no deja nada de la persona en el teléfono', async () => {
+    await ana.abrir('/settings');
+    await ana.p.evaluate(() => { window.memoriaAnterior = true; });
+    await ana.p.route('**/auth/v1/logout**', (r) => r.abort());
+    await ana.p.getByText('Cerrar Sesión').last().click();
+    await ana.p.locator('ion-alert button').last().click();
+    await ana.p.waitForURL((u) => u.pathname === '/auth/login');
+    const queda = () => ana.p.evaluate(() => !!window.memoriaAnterior || Object.keys(localStorage).some((k) => k.includes('auth-token')));
+    if (!(await hasta(async () => !(await queda())))) return false;
+    await ana.abrir('/dashboard');
+    return hasta(async () => ana.p.url().includes('/auth/login'));
+  });
+  await paso('La app pone sus cabeceras de seguridad', async () => {
+    const c = (await fetch(URL_APP + '/')).headers;
+    return /script-src 'self'(;|$)/.test(c.get('content-security-policy')) && c.get('x-frame-options') === 'DENY';
   });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
