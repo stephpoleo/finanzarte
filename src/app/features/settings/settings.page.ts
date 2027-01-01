@@ -5,19 +5,14 @@ import {
   IonContent,
   IonHeader,
   IonToolbar,
-  IonTitle,
-  IonButtons,
-  IonBackButton,
   IonList,
   IonItem,
   IonLabel,
   IonIcon,
   IonInput,
   IonButton,
-  IonText,
-  IonCard,
-  IonCardContent,
   AlertController,
+  NavController,
   ToastController
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
@@ -26,7 +21,7 @@ import {
   mailOutline,
   logOutOutline,
   shieldOutline,
-  chevronForward,
+  arrowBackOutline,
   homeOutline,
   peopleOutline,
   addOutline,
@@ -49,36 +44,35 @@ import { ExpenseSplitMode } from '../../models/household.model';
     IonContent,
     IonHeader,
     IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonBackButton,
     IonList,
     IonItem,
     IonLabel,
     IonIcon,
     IonInput,
-    IonButton,
-    IonText,
-    IonCard,
-    IonCardContent
-],
+    IonButton
+  ],
   template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start">
-          <ion-back-button defaultHref="/dashboard"></ion-back-button>
-        </ion-buttons>
-        <ion-title>Configuración</ion-title>
+    <ion-header class="ion-no-border">
+      <ion-toolbar class="page-toolbar">
+        <div class="page-top">
+          <button type="button" class="row-action" aria-label="Volver al inicio" (click)="goBack()">
+            <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
+          </button>
+          <div>
+            <h1>Ajustes</h1>
+            <p>Tu perfil, tu hogar y tu cuenta</p>
+          </div>
+        </div>
       </ion-toolbar>
     </ion-header>
 
-    <ion-content class="ion-padding">
+    <ion-content>
+      <main class="page-cards">
       <!-- Profile Section -->
-      <ion-card>
-        <ion-card-content>
-          <div class="section-header">
-            <ion-icon aria-hidden="true" name="person-outline" color="primary"></ion-icon>
-            <h3>Perfil</h3>
+      <section class="page-card">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="person-outline"></ion-icon></span>
+            <h2>Perfil</h2>
           </div>
 
           <ion-list lines="none">
@@ -105,21 +99,18 @@ import { ExpenseSplitMode } from '../../models/household.model';
 
           <ion-button
             expand="block"
-            fill="outline"
             (click)="updateProfile()"
             [disabled]="isSaving()"
           >
             Guardar Cambios
           </ion-button>
-        </ion-card-content>
-      </ion-card>
+      </section>
 
       <!-- Household Section -->
-      <ion-card>
-        <ion-card-content>
-          <div class="section-header">
-            <ion-icon aria-hidden="true" name="home-outline" color="primary"></ion-icon>
-            <h3>Hogar</h3>
+      <section class="page-card indigo">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="home-outline"></ion-icon></span>
+            <h2>Hogar</h2>
           </div>
 
           @if (!household.isInHousehold() && household.loadStatus() === 'loading') {
@@ -208,12 +199,12 @@ import { ExpenseSplitMode } from '../../models/household.model';
               <!-- Split Mode -->
               <div class="split-mode-section">
                 <ion-label>Distribución de gastos compartidos</ion-label>
-                <div class="split-mode-toggle">
-                  <button class="split-btn" [class.active]="household.splitMode() === 'proportional'"
+                <div class="segmented">
+                  <button class="split-btn" [class.active]="household.splitMode() === 'proportional'" [attr.aria-pressed]="household.splitMode() === 'proportional'"
                     (click)="updateSplitMode('proportional')">
                     Proporcional
                   </button>
-                  <button class="split-btn" [class.active]="household.splitMode() === '50-50'"
+                  <button class="split-btn" [class.active]="household.splitMode() === '50-50'" [attr.aria-pressed]="household.splitMode() === '50-50'"
                     (click)="updateSplitMode('50-50')">
                     50/50
                   </button>
@@ -234,78 +225,53 @@ import { ExpenseSplitMode } from '../../models/household.model';
               </ion-button>
             </div>
           }
-        </ion-card-content>
-      </ion-card>
+      </section>
 
       <!-- Account Section -->
-      <ion-card>
-        <ion-card-content>
-          <div class="section-header">
-            <ion-icon aria-hidden="true" name="shield-outline" color="primary"></ion-icon>
-            <h3>Cuenta</h3>
+      <section class="page-card blue">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="shield-outline"></ion-icon></span>
+            <h2>Cuenta</h2>
           </div>
 
-          <ion-list lines="none">
-            <ion-item button (click)="changePassword()">
-              <ion-label>Cambiar contraseña</ion-label>
-              <ion-icon aria-hidden="true" name="chevron-forward" slot="end" color="medium"></ion-icon>
-            </ion-item>
-          </ion-list>
-        </ion-card-content>
-      </ion-card>
-
-      <!-- Logout Button -->
-      <ion-button
-        expand="block"
-        color="danger"
-        fill="outline"
-        (click)="logout()"
-        class="logout-button"
-      >
-        <ion-icon aria-hidden="true" name="log-out-outline" slot="start"></ion-icon>
-        Cerrar Sesión
-      </ion-button>
+          <button type="button" class="row-action wide" (click)="changePassword()">Cambiar contraseña</button>
+          <button type="button" class="row-action wide" (click)="logout()">
+            <ion-icon aria-hidden="true" name="log-out-outline"></ion-icon>
+            Cerrar sesión
+          </button>
+      </section>
 
       <!-- App Info -->
       <div class="app-info">
         <p>Finanzarte v1.0.0</p>
         <p class="copyright">Hecho con ❤️ en México</p>
       </div>
+      </main>
     </ion-content>
   `,
   styles: [`
-    ion-card {
-      margin: 0 0 16px 0;
-    }
-
-    .section-header {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      margin-bottom: 16px;
-    }
-
-    .section-header ion-icon {
-      font-size: 24px;
-    }
-
-    .section-header h3 {
-      margin: 0;
-      font-size: 1.125rem;
-      font-weight: 600;
-    }
-
     ion-list {
       padding: 0;
       margin-bottom: 16px;
     }
 
-    ion-item {
-      --padding-start: 0;
+    ion-button {
+      --border-radius: 10px;
+      --box-shadow: none;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
     }
 
-    .logout-button {
-      margin-top: 24px;
+    .wide {
+      width: 100%;
+      margin-top: 12px;
+      font-size: 0.9375rem;
+    }
+
+    ion-item {
+      --padding-start: 0;
+      --background: transparent;
     }
 
     .app-info {
@@ -379,6 +345,7 @@ import { ExpenseSplitMode } from '../../models/household.model';
     }
 
     .household-info {
+      margin-top: 16px;
       display: flex;
       flex-direction: column;
       gap: 12px;
@@ -456,34 +423,6 @@ import { ExpenseSplitMode } from '../../models/household.model';
       font-weight: 500;
     }
 
-    .split-mode-toggle {
-      display: flex;
-      background: #f3f4f6;
-      border-radius: 8px;
-      padding: 3px;
-    }
-
-    .split-btn {
-      flex: 1;
-      min-height: 44px;
-      padding: 8px;
-      border: none;
-      border-radius: 6px;
-      background: transparent;
-      font-size: 0.8rem;
-      font-weight: 500;
-      color: #4b5563;
-      cursor: pointer;
-      transition: all 0.2s ease;
-    }
-
-    .split-btn.active {
-      background: white;
-      color: #1f2937;
-      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-      font-weight: 600;
-    }
-
     .split-hint {
       font-size: 0.75rem;
       color: var(--text-muted);
@@ -508,10 +447,11 @@ export class SettingsPage implements OnInit {
     private expenses: ExpenseService,
     private savingsGoals: SavingsGoalService,
     public household: HouseholdService,
+    private nav: NavController,
     private alertController: AlertController,
     private toastController: ToastController
   ) {
-    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, chevronForward, homeOutline, peopleOutline, addOutline, checkmarkOutline, closeOutline, exitOutline });
+    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, arrowBackOutline, homeOutline, peopleOutline, addOutline, checkmarkOutline, closeOutline, exitOutline });
   }
 
   async ngOnInit(): Promise<void> {
@@ -520,6 +460,10 @@ export class SettingsPage implements OnInit {
       this.household.loadHousehold(),
       this.household.loadInvitations()
     ]);
+  }
+
+  goBack(): void {
+    this.nav.navigateBack('/dashboard');
   }
 
   private async loadProfile(): Promise<void> {

@@ -202,6 +202,9 @@ export class GoalFormPage implements OnInit {
   async ngOnInit(): Promise<void> {
     const id = this.route.snapshot.paramMap.get('id');
     this.isHouseholdGoal = this.route.snapshot.queryParamMap.get('household') === 'true';
+    if (this.isHouseholdGoal && !this.household.household()) {
+      await this.household.loadHousehold();
+    }
 
     if (id) {
       this.goalId = id;

@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -19,6 +20,7 @@ import {
   wifiOutline,
   carOutline,
   restaurantOutline,
+  gameControllerOutline,
   bagHandleOutline,
   medicalOutline,
   schoolOutline,
@@ -46,6 +48,7 @@ import {
   ExpenseType,
   IncomeFrequency,
   EXPENSE_CATEGORIES,
+  EXPENSE_CATEGORY_COLORS,
   ExpenseSplitMode,
   EMERGENCY_MILESTONES
 } from '../../../../models';
@@ -60,7 +63,7 @@ import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service'
 @Component({
   selector: 'app-presupuesto-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './presupuesto-tab.component.html',
   styleUrls: ['./presupuesto-tab.component.scss']
 })
@@ -143,6 +146,7 @@ export class PresupuestoTabComponent implements OnInit {
       wifiOutline,
       carOutline,
       restaurantOutline,
+      gameControllerOutline,
       bagHandleOutline,
       medicalOutline,
       schoolOutline,
@@ -484,22 +488,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   getCategoryColor(category: ExpenseCategory): string {
-    // Distinct hues per category. Cyan and amber are reserved for Fondo de
-    // Emergencia and Ahorro a Largo Plazo (heroes), so utilities and health
-    // use neighbouring but distinct hues to avoid collisions in the donut.
-    const colors: Record<ExpenseCategory, string> = {
-      rent: '#ef4444',
-      utilities: '#eab308',
-      subscriptions: '#a855f7',
-      loans: '#db2777',
-      food: '#22c55e',
-      transport: '#3b82f6',
-      entertainment: '#f97316',
-      health: '#0ea5e9',
-      education: '#6366f1',
-      other: '#64748b'
-    };
-    return colors[category] || '#64748b';
+    return EXPENSE_CATEGORY_COLORS[category] ?? EXPENSE_CATEGORY_COLORS.other;
   }
 
   getCategoryLabel(category: ExpenseCategory): string {
@@ -693,7 +682,8 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   // Sync emergency settings when income/expenses change
-  private syncEmergencySettings(): void {
+  /** Emergencia and Ahorros read these saved totals, so they follow every expense change. */
+  syncEmergencySettings(): void {
     this.userSettings.updateEmergencySettings({
       emergency_monthly_income: this.totalIncome,
       emergency_monthly_expenses: this.totalExpenses

@@ -645,7 +645,7 @@ export class GoalDetailPage implements OnInit {
               });
               await toast.present();
 
-              this.router.navigate(['/dashboard']);
+              this.router.navigate(['/savings']);
             }
           }
         }

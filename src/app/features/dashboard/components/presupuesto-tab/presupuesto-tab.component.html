@@ -509,6 +509,13 @@
         }
       </div>
     }
+
+    @if (!isHouseholdMode && expenses.expenses().length > 0) {
+      <a class="page-link" routerLink="/expenses">
+        Ver todos mis gastos
+        <ion-icon aria-hidden="true" name="chevron-forward-outline"></ion-icon>
+      </a>
+    }
   </div>
 
   @if (!isHouseholdMode) {

@@ -51,16 +51,19 @@ const medir = (p) => p.evaluate(([minimo, separacion]) => {
     const editar = borrar.previousElementSibling;
     return editar && caja(borrar).left - caja(editar).right < separacion ? [`"${nombre(editar)}" y "${nombre(borrar)}"`] : [];
   });
-  return { chicos: [...new Set(chicos)], juntos, ancho: pagina.querySelector('ion-content')?.shadowRoot?.querySelector('main')?.scrollWidth || 0 };
+  // Una tarjeta puede recortar lo que se sale, y entonces la página no se ve más ancha.
+  const fuera = visibles('p, h1, h2, h3, span, strong, a, button, ion-button').filter((e) => caja(e).right > innerWidth + 1).map((e) => `"${nombre(e)}"`);
+  return { fuera: [...new Set(fuera)], chicos: [...new Set(chicos)], juntos, ancho: pagina.querySelector('ion-content')?.shadowRoot?.querySelector('main')?.scrollWidth || 0 };
 }, [MINIMO, SEPARACION]);
 
 async function revisar(p, pantalla) {
   await p.mouse.move(0, 0); // en el teléfono no hay puntero encima de nada
   await p.waitForTimeout(400);
   await p.screenshot({ path: path.join(FOTOS, pantalla.toLowerCase().replace(/[^a-z0-9áéíóú]+/g, '-') + '.png') });
-  const { chicos, juntos, ancho } = await medir(p);
+  const { chicos, juntos, ancho, fuera } = await medir(p);
   anotar(`${pantalla}: botones de al menos ${MINIMO} px`, !chicos.length, chicos.join(', '));
   if (juntos.length) anotar(`${pantalla}: editar y borrar separados`, false, juntos.join(', '));
+  if (fuera.length) anotar(`${pantalla}: nada se sale de la pantalla`, false, fuera.join(', '));
   if (ancho > 360) anotar(`${pantalla}: cabe en 360 px de ancho`, false, `mide ${ancho} px`);
   if (!(await p.evaluate(() => 'axe' in window))) await p.addScriptTag({ path: AXE });
   const fallas = await p.evaluate(async () => {
@@ -99,6 +102,7 @@ try {
     await q(`insert into emergency_sofipo_allocations (user_id, sofipo_id, sofipo_name, amount, term_days, rate) values ($1, $2, 'Caja Prueba', 3000, 0, 12)`, [ana, sofipo]);
     await q(`insert into emergency_cetes_allocation (user_id, amount, term_days, rate) values ($1, 4000, 28, 9.5)`, [ana]);
     const meta = (await q(`insert into savings_goals (user_id, name, target_amount, current_amount, deadline) values ($1, 'Enganche', 50000, 9000, current_date + 400) returning id`, [ana])).rows[0].id;
+    await q(`insert into savings_goals (user_id, household_id, name, target_amount, current_amount, color) values ($1, $2, 'Viaje', 20000, 5000, '#f59e0b')`, [ana, hogar]);
     await q(`insert into savings_deposits (goal_id, user_id, amount, note) values ($1, $2, 9000, 'Aguinaldo')`, [meta, ana]);
     ana = { id: ana, meta, renta: g.find((e) => e.name.startsWith('Renta')).id };
     return true;

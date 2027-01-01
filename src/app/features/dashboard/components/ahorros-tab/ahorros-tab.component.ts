@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output, Input, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -19,6 +20,7 @@ import {
   addOutline,
   createOutline,
   trashOutline,
+  chevronForwardOutline,
   closeOutline,
   checkmarkOutline,
   airplaneOutline,
@@ -50,7 +52,7 @@ import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service'
 @Component({
   selector: 'app-ahorros-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './ahorros-tab.component.html',
   styleUrls: ['./ahorros-tab.component.scss']
 })
@@ -140,6 +142,7 @@ export class AhorrosTabComponent implements OnInit {
       addOutline,
       createOutline,
       trashOutline,
+      chevronForwardOutline,
       closeOutline,
       checkmarkOutline,
       airplaneOutline,

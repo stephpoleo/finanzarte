@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, ViewChild } from '@angular/core';
 
 import {
   IonContent,
@@ -72,7 +72,9 @@ type TabType = 'presupuesto' | 'deudas' | 'emergencia' | 'ahorros' | 'inversione
   styleUrls: ['./dashboard.page.scss']
 })
 export class DashboardPage implements OnInit {
+  @ViewChild(PresupuestoTabComponent) private presupuesto?: PresupuestoTabComponent;
   activeTab: TabType = 'presupuesto';
+  private totalOnLeave: number | null = null;
 
   constructor(
     private auth: AuthService,
@@ -107,6 +109,18 @@ export class DashboardPage implements OnInit {
 
   async ngOnInit(): Promise<void> {
     await this.loadData();
+  }
+
+  // Expenses can change on their own page; the saved totals must follow.
+  ionViewWillLeave(): void {
+    this.totalOnLeave = this.presupuesto?.effectivePersonalExpenses ?? null;
+  }
+
+  ionViewDidEnter(): void {
+    const tab = this.presupuesto;
+    if (tab && this.totalOnLeave !== null && tab.effectivePersonalExpenses !== this.totalOnLeave && !tab.isHouseholdMode) {
+      tab.syncEmergencySettings();
+    }
   }
 
   async loadData(): Promise<void> {
