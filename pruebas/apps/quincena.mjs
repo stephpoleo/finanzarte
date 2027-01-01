@@ -328,12 +328,16 @@ try {
     await tarjetaIngresos.getByLabel('Monto').fill('30000');
     await tarjetaIngresos.getByRole('button', { name: 'Agregar', exact: true }).click();
     await tarjetaDice('Renta del local');
-    await sol.foto('12-varios-ingresos');
     await tarjetaIngresos.getByLabel('Editar Renta del local').click();
     await tarjetaIngresos.getByLabel('Monto').fill('31000');
     await tarjetaIngresos.getByLabel('Guardar').click();
     if (!(await hasta(async () => (await ingresos()) === 'Renta del local monthly 31000,Salario biweekly 12500')) || new URL(sol.p.url()).pathname !== '/dashboard') return false;
+    if (!(await hasta(async () => (await sol.p.locator('.paycheck-entry').innerText()).includes('el viernes 15 de enero')))) return false;
+    await sol.foto('12-varios-ingresos');
     await sol.abrir('/quincena');
+    // El sueldo marca la quincena: 12,500 más la mitad de la renta, menos medio gimnasio
+    if (!(await sol.libre('$27,750.00')) || !(await sol.ve('Tu quincena')) || !(await sol.ve('Incluye $15,500.00, la parte de tus otros ingresos'))) return false;
+    await sol.foto('15-sueldo-y-renta');
     await sol.boton('Cambiar lo que cobras').click();
     await sol.boton('Cambiar cómo cobro siempre').click();
     return sol.ve('Salario, hoy: $12,500.00 cada quincena'); // un recibo nunca cambia la renta

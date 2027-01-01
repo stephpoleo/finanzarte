@@ -31,7 +31,7 @@
     } @else {
       <section class="page-card result" [class.short]="paycheck.free() < 0" aria-labelledby="free-title">
         @if (editing() === 'schedule') {
-          <app-pay-schedule [source]="salary()" (saved)="scheduleSaved()" (cancelled)="editing.set('')" />
+          <app-pay-schedule [source]="paycheck.main()" (saved)="scheduleSaved()" (cancelled)="editing.set('')" />
         } @else {
           <div class="card-head">
             <span class="card-icon"><ion-icon aria-hidden="true" name="wallet-outline"></ion-icon></span>
@@ -56,6 +56,10 @@
             <span>{{ paycheck.correction() ? 'Esta vez cobraste' : isVariable() ? 'Cobras al menos' : 'Cobras' }} <strong>{{ paycheck.income() | currencyMxn }}</strong></span>
             <button type="button" class="row-action" aria-label="Cambiar lo que cobras" [attr.aria-expanded]="editing() === 'payment'" (click)="editPayment()">{{ editing() ? 'Cerrar' : 'Cambiar' }}</button>
           </div>
+
+          @if (!paycheck.correction() && paycheck.otherIncome() > 0) {
+            <p class="card-note">Incluye {{ paycheck.otherIncome() | currencyMxn }}, la parte de tus otros ingresos para estos días.</p>
+          }
 
           @if (editing() === 'payment') {
             <form class="payment-form" (ngSubmit)="savePayment()">

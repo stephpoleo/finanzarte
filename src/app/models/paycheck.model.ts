@@ -79,7 +79,7 @@ function payday(year: number, month: number, day: number): Date {
   return date;
 }
 
-/** The source that sets the rhythm: the one that brings in the most. */
+/** The source that brings in the most. */
 export function mainIncome(sources: IncomeSource[]): IncomeSource | null {
   return sources.reduce<IncomeSource | null>(
     (main, s) => !main || toMonthlyAmount(s) > toMonthlyAmount(main) ? s : main, null);

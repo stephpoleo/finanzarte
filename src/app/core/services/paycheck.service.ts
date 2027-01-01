@@ -49,9 +49,10 @@ export class PaycheckService {
   private transfersData = signal<HouseholdTransfer[]>([]);
   private recordsLoaded = signal(this.env.isDevMode);
 
-  main = computed(() => mainIncome(this.incomeSources.incomeSources()));
   /** Changed in one place, with a payslip or by hand. Other incomes are edited in the start page. */
   salaries = computed(() => salariesOf(this.incomeSources.incomeSources()));
+  /** The salary sets the rhythm, and is what a payslip changes. A rent does so only if there is no salary. */
+  main = computed(() => mainIncome(this.salaries()) ?? mainIncome(this.incomeSources.incomeSources()));
   cycle = computed(() => payCycleOf(this.today(), this.main()));
   labels = computed(() => cycleLabels(this.cycle()));
   month = computed(() => toDateKey(new Date(this.today().getFullYear(), this.today().getMonth(), 1)));
@@ -70,6 +71,11 @@ export class PaycheckService {
   usualIncome = computed(() =>
     toCents(this.incomeSources.incomeSources().reduce((sum, s) => sum + incomeInCycle(s, this.cycle()), 0))
   );
+  /** The even part, in this cycle, of what does not come from the main income */
+  otherIncome = computed(() => {
+    const main = this.main();
+    return main ? toCents(this.usualIncome() - incomeInCycle(main, this.cycle())) : 0;
+  });
   income = computed(() => this.correction()?.amount ?? this.usualIncome());
 
   /** Expenses of the user and the couple, including those with nothing to pay in this cycle */

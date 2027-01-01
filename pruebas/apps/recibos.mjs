@@ -209,14 +209,18 @@ try {
     await p.locator('.free-amount').waitFor();
     return hasta(async () => (await ingresos()) === 'weekly 2800  false 4');
   });
-  await paso('Desde el inicio, el lápiz del sueldo también lo actualiza con un recibo', async () => {
+  await paso('Desde el inicio, el lápiz del sueldo también lo actualiza con un recibo, y la quincena cambia aunque haya una renta mayor', async () => {
+    await pool.query(`insert into income_sources (user_id, name, amount, frequency) select user_id, 'Renta del local', 30000, 'monthly' from income_sources limit 1`);
     await abrir('/dashboard');
     await p.getByLabel('Editar Sueldo').click();
     const pantalla = p.locator('app-pay-schedule-page');
     await pantalla.locator('input[type=file]').first().setInputFiles(xml({ periodo: '04', pago: '2027-01-15', total: 9000, menos: 800 }));
     await pantalla.getByRole('button', { name: 'Sí, es correcto' }).click();
     await pantalla.waitFor({ state: 'detached' });
-    return (await hasta(async () => (await ingresos()).startsWith('biweekly 8200 '))) && (await p.locator('.income-card').innerText()).includes('$8,200.00/quincena');
+    if (!(await hasta(async () => (await ingresos()).includes('biweekly 8200 '))) || !(await ingresos()).includes('monthly 30000')) return false;
+    if (!(await p.locator('.income-card').innerText()).includes('$8,200.00/quincena')) return false;
+    await abrir('/quincena');
+    return hasta(async () => /Tu quincena/.test(await p.locator('app-paycheck').innerText()));
   });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
