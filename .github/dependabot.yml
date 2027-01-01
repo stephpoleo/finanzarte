@@ -1,0 +1,25 @@
+# Un solo pull request al mes con todas las actualizaciones menores.
+# Las versiones mayores de npm no entran (suelen romper la app y se suben a mano).
+# Las correcciones de seguridad llegan aparte, cuando se publican.
+version: 2
+
+multi-ecosystem-groups:
+  mensual:
+    schedule:
+      interval: "monthly"
+      time: "09:00"
+      timezone: "America/Santo_Domingo"
+
+updates:
+  - package-ecosystem: "npm"
+    directories: ["/", "/pruebas"]
+    patterns: ["*"]
+    multi-ecosystem-group: "mensual"
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    patterns: ["*"]
+    multi-ecosystem-group: "mensual"
