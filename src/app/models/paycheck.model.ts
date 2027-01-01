@@ -163,9 +163,11 @@ export function cycleLabels(cycle: PayCycle): { title: string; until: string } {
 const SALARY_NAME = /sueldo|salario|nomina/;
 const OTHER_INCOME_NAME = /\brentas?\b|alquiler|extra/;
 
+export const isSalaryName = (name: string) => SALARY_NAME.test(plain(name));
+
 /** Incomes that a payslip can fill. By name or, without one, the income that brings in the most. */
 export function salariesOf(sources: IncomeSource[]): IncomeSource[] {
-  const named = sources.filter(s => SALARY_NAME.test(plain(s.name)));
+  const named = sources.filter(s => isSalaryName(s.name));
   if (named.length) return named;
   const main = mainIncome(sources.filter(s => !OTHER_INCOME_NAME.test(plain(s.name))));
   return main ? [main] : [];

@@ -289,7 +289,7 @@ try {
   const enSueldo = async (t) => {
     const esta = await hasta(async () => (await sueldo.innerText()).includes(t));
     await sol.p.waitForTimeout(500); // que termine de entrar la pantalla
-    return esta && !(await tarjetaIngresos.locator('input').count());
+    return esta && !(await tarjetaIngresos.locator('input:visible').count());
   };
   const aMano = async (frecuencia, monto) => {
     await sueldo.getByRole('button', { name: frecuencia }).click();
@@ -341,6 +341,34 @@ try {
     await sol.boton('Cambiar lo que cobras').click();
     await sol.boton('Cambiar cómo cobro siempre').click();
     return sol.ve('Salario, hoy: $12,500.00 cada quincena'); // un recibo nunca cambia la renta
+  });
+  await paso('Un sueldo no se agrega ni se cambia en el inicio, tampoco escribiendo su nombre', async () => {
+    const antes = await ingresos();
+    const soloSeguir = async (texto) => (await tarjetaDice(texto)) && !(await tarjetaIngresos.getByLabel('Monto').count())
+      && !(await tarjetaIngresos.getByRole('button', { name: /^(Agregar|Guardar)$/ }).count());
+    await sol.abrir('/dashboard');
+    await tarjetaIngresos.getByLabel('Agregar ingreso').click();
+    await tarjetaIngresos.getByLabel('Monto').fill('7000');
+    await tarjetaIngresos.getByLabel('Nombre').fill('Nómina 2');
+    if (!(await soloSeguir('Ya tienes tu sueldo: Salario'))) return false;
+    await sol.foto('16-otro-sueldo');
+    await tarjetaIngresos.getByRole('button', { name: 'Seguir' }).click();
+    if (!(await enSueldo('¿Cómo te pagan?')) || (await ingresos()) !== antes) return false;
+    await aMano('Una vez al mes', '5000');
+    await sueldo.getByRole('button', { name: 'Guardar' }).click();
+    if (!(await tarjetaDice('Nómina 2')) || (await ingresos()) !== 'Nómina 2 monthly 5000,' + antes) return false;
+    await pool.query(`delete from income_sources where user_id = $1 and name = 'Nómina 2'`, [sol.id]);
+    // Cambiarle el nombre a la renta la lleva a la misma pantalla, sin guardar nada antes
+    await sol.abrir('/dashboard');
+    await tarjetaIngresos.getByLabel('Editar Renta del local').click();
+    await tarjetaIngresos.getByLabel('Nombre').fill('Sueldo B');
+    if (!(await soloSeguir('Un sueldo se cambia en su propia pantalla'))) return false;
+    await tarjetaIngresos.getByRole('button', { name: 'Seguir' }).click();
+    if (!(await enSueldo('Renta del local, hoy: $31,000.00'))) return false;
+    await sueldo.getByRole('button', { name: 'Una vez al mes' }).click();
+    const nombre = await sueldo.locator('input[name=name]').inputValue();
+    await sol.abrir('/dashboard');
+    return nombre === 'Sueldo B' && (await ingresos()) === antes;
   });
   await paso('Con una renta y sin sueldo, se puede agregar el sueldo sin tocar la renta', async () => {
     await pool.query(`delete from income_sources where user_id = $1 and name = 'Salario'`, [sol.id]);

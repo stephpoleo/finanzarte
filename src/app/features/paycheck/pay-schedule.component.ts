@@ -106,7 +106,7 @@ type Kind = 'same' | 'two' | 'varies';
           </div>
         }
 
-        @if (source()) {
+        @if (!guided()) {
           <label class="field"><span>Nombre de este ingreso</span><input type="text" name="name" maxlength="100" [(ngModel)]="name" /></label>
         }
 
@@ -164,6 +164,8 @@ export class PayScheduleComponent implements OnInit {
   cancelled = output<void>();
   /** Part of the three questions of who starts */
   guided = input(false);
+  /** Already written in the start page */
+  suggestedName = input('');
 
   private title = viewChild<ElementRef<HTMLElement>>('title');
 
@@ -220,10 +222,10 @@ export class PayScheduleComponent implements OnInit {
 
   ngOnInit(): void {
     const source = this.source();
+    this.name = this.suggestedName() || source?.name || 'Sueldo';
     if (!source) return;
     this.frequency.set(source.frequency);
     this.amount = source.amount;
-    this.name = source.name;
     this.monthEndAmount = source.month_end_amount ?? 0;
     this.weekday.set(source.pay_weekday ?? 5);
     this.kind.set(source.is_variable ? 'varies' : source.month_end_amount != null ? 'two' : 'same');
@@ -328,7 +330,7 @@ export class PayScheduleComponent implements OnInit {
     const source = this.source();
     const { error } = source
       ? await this.incomeSources.updateIncomeSource(source.id, { ...schedule, name: this.name.trim() || source.name })
-      : await this.incomeSources.addIncomeSource({ name: 'Sueldo', ...schedule });
+      : await this.incomeSources.addIncomeSource({ name: this.name.trim() || 'Sueldo', ...schedule });
     this.saving.set(false);
 
     if (error) this.message.set('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');

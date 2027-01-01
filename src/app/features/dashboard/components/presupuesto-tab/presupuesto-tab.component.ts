@@ -44,6 +44,7 @@ import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import {
   IncomeSource,
+  isSalaryName,
   Expense,
   ExpenseCategory,
   ExpenseType,
@@ -71,6 +72,9 @@ import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service'
 export class PresupuestoTabComponent implements OnInit {
   @Output() navigateToEmergencia = new EventEmitter<void>();
   @Output() navigateToAhorros = new EventEmitter<void>();
+
+  /** A salary is only added or changed in its own page */
+  isSalaryName = isSalaryName;
 
   // Income form state
   showIncomeForm = false;
@@ -374,7 +378,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   async addIncome(): Promise<void> {
-    if (!this.newIncome.name || !this.newIncome.amount) return;
+    if (!this.newIncome.name || !this.newIncome.amount || isSalaryName(this.newIncome.name)) return;
     await this.incomeSources.addIncomeSource({
       name: this.newIncome.name,
       amount: this.newIncome.amount,
@@ -386,8 +390,16 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   /** Without any income, the three questions also ask for the expenses. */
-  addSalary(): void {
-    this.nav.navigateForward(this.incomeSources.incomeSources().length ? '/como-te-pagan/nuevo' : '/quincena');
+  addSalary(name = ''): void {
+    this.nav.navigateForward(this.incomeSources.incomeSources().length ? '/como-te-pagan/nuevo' : '/quincena', { state: { name } });
+    this.showIncomeForm = false;
+    this.resetIncomeForm();
+  }
+
+  /** An income that now has the name of a salary is finished in the salary's page. */
+  continueAsSalary(): void {
+    this.nav.navigateForward(`/como-te-pagan/${this.editingIncomeId}`, { state: { name: this.editIncome.name.trim() } });
+    this.cancelIncomeEdit();
   }
 
   /** The salary has one place to change it; the other incomes are edited here. */
@@ -406,7 +418,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   async saveIncomeEdit(): Promise<void> {
-    if (!this.editingIncomeId || !this.editIncome.name || !this.editIncome.amount) return;
+    if (!this.editingIncomeId || !this.editIncome.name || !this.editIncome.amount || isSalaryName(this.editIncome.name)) return;
     await this.incomeSources.updateIncomeSource(this.editingIncomeId, {
       name: this.editIncome.name,
       amount: this.editIncome.amount,

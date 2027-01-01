@@ -235,6 +235,8 @@ try {
   await revisar(p, 'Presupuesto');
   for (const nombre of ['Agregar ingreso', 'Agregar gasto', 'Editar Trabajo extra', 'Editar Gimnasio']) await p.getByLabel(nombre, { exact: true }).click();
   await revisar(p, 'Presupuesto con formularios');
+  for (const campo of await p.locator('.income-card').getByLabel('Nombre').all()) await campo.fill('Salario de otro trabajo');
+  await revisar(p, 'Otro ingreso con nombre de sueldo');
   await abrir(p, '/dashboard');
   await p.locator('.toggle-btn', { hasText: 'Hogar' }).click();
   await p.locator('.hh-partner-toggle').click();

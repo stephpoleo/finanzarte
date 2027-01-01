@@ -1,5 +1,5 @@
 import { Component, computed, inject, signal } from '@angular/core';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, IonHeader, IonIcon, IonToolbar, NavController, ViewWillEnter } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { arrowBackOutline } from 'ionicons/icons';
@@ -38,7 +38,7 @@ import { PayScheduleComponent } from './pay-schedule.component';
           </section>
         } @else {
           <section class="page-card">
-            <app-pay-schedule [source]="source()" (saved)="saved()" (cancelled)="goBack()" />
+            <app-pay-schedule [source]="source()" [suggestedName]="name" (saved)="saved()" (cancelled)="goBack()" />
           </section>
         }
       </main>
@@ -53,6 +53,8 @@ export class PaySchedulePage implements ViewWillEnter {
 
   /** The income in the address, or "nuevo" to add a salary */
   private id = inject(ActivatedRoute).snapshot.paramMap.get('id');
+  /** Not in the address: names stay out of it */
+  name: string = inject(Router).getCurrentNavigation()?.extras.state?.['name'] ?? '';
   loading = signal(true);
   source = computed(() => this.incomeSources.incomeSources().find(s => s.id === this.id) ?? null);
 
