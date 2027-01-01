@@ -2,6 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { Router } from '@angular/router';
 import { User, AuthError, Session } from '@supabase/supabase-js';
 import { SupabaseService } from './supabase.service';
+import { AnalyticsService } from './analytics.service';
 import { environment } from '../../../environments/environment';
 import { MOCK_USER } from '../../data/mock-data';
 
@@ -25,6 +26,7 @@ export class AuthService {
 
   constructor(
     private supabase: SupabaseService,
+    private analytics: AnalyticsService,
     private router: Router
   ) {
     this.mustResetPassword.set(this.supabase.openedFromRecovery);
@@ -86,7 +88,7 @@ export class AuthService {
     }
 
     try {
-      const { error } = await this.supabase.client.auth.signUp({
+      const { data, error } = await this.supabase.client.auth.signUp({
         email,
         password,
         options: {
@@ -96,6 +98,7 @@ export class AuthService {
           }
         }
       });
+      if (!error) this.trackSignUp(data.user);
       return { error };
     } catch (err: any) {
       // Fallback: try direct REST API
@@ -184,6 +187,11 @@ export class AuthService {
     return { error: null };
   }
 
+  /** For an email that already exists, Supabase answers with a made-up user without identities. */
+  private trackSignUp(user: User | null): void {
+    if (user?.identities?.length) this.analytics.track('registro', user.id);
+  }
+
   private get resetRedirectUrl(): string {
     return window.location.origin + '/auth/reset-password';
   }
@@ -255,6 +263,9 @@ export class AuthService {
       if (!response.ok) {
         return { error: { message: data.msg || data.error_description || 'Error al registrarse', status: response.status } as AuthError };
       }
+
+      // The API returns the user alone when the email still has to be confirmed.
+      this.trackSignUp(data.user ?? data);
 
       return { error: null };
     } catch (err: any) {

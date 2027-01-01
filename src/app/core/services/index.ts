@@ -1,4 +1,5 @@
 export * from './supabase.service';
+export * from './analytics.service';
 export * from './auth.service';
 export * from './environment.service';
 export * from './profile.service';

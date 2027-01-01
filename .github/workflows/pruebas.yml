@@ -27,6 +27,7 @@ jobs:
         env:
           SUPABASE_URL: /sb
           SUPABASE_ANON_KEY: solo-pruebas
+          POSTHOG_KEY: solo-pruebas
         run: |
           node scripts/generate-env.js
           npm run build

@@ -1,6 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
+import { AnalyticsService } from './analytics.service';
 import { Expense, ExpenseType, ExpenseCategory } from '../../models';
 import { MOCK_EXPENSES } from '../../data/mock-data';
 
@@ -34,7 +35,8 @@ export class ExpenseService {
 
   constructor(
     private supabase: SupabaseService,
-    private env: EnvironmentService
+    private env: EnvironmentService,
+    private analytics: AnalyticsService
   ) {
     if (this.env.isDevMode) {
       this.expensesData.set([...MOCK_EXPENSES]);
@@ -110,12 +112,24 @@ export class ExpenseService {
 
     if (!error && data) {
       this.expensesData.update(expenses => [data, ...expenses]);
+      void this.trackIfFirst(access.userId);
     }
 
     return {
       data,
       error: error ? new Error(error.message) : null
     };
+  }
+
+  /** Asks the database: the list in memory may not be loaded when adding an expense. */
+  private async trackIfFirst(userId: string): Promise<void> {
+    const { data } = await this.supabase.client
+      .from('expenses')
+      .select('id')
+      .eq('user_id', userId)
+      .limit(2);
+
+    if (data?.length === 1) this.analytics.track('primer_gasto', userId);
   }
 
   async updateExpense(
