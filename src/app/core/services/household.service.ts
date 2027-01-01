@@ -2,6 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { AuthService } from './auth.service';
 import { EnvironmentService } from './environment.service';
+import { AnalyticsService } from './analytics.service';
 import {
   Household,
   HouseholdMember,
@@ -90,7 +91,8 @@ export class HouseholdService {
   constructor(
     private supabase: SupabaseService,
     private auth: AuthService,
-    private env: EnvironmentService
+    private env: EnvironmentService,
+    private analytics: AnalyticsService
   ) {
     if (this.env.isDevMode) {
       this.loadStatus.set('ready');
@@ -305,6 +307,8 @@ export class HouseholdService {
       return { error: new Error(mError.message) };
     }
 
+    this.analytics.track('hogar_creado', access.userId);
+
     await this.loadHousehold();
     return { error: null };
   }
@@ -345,10 +349,13 @@ export class HouseholdService {
         if (reopenError || !reopened?.length) {
           return { error: new Error('Ya existe una invitación para este correo') };
         }
+        this.analytics.track('invitacion_enviada', access.userId);
         return { error: null };
       }
       return { error: new Error(error.message) };
     }
+
+    this.analytics.track('invitacion_enviada', access.userId);
 
     return { error: null };
   }
@@ -402,6 +409,8 @@ export class HouseholdService {
     if (error) {
       return { error: new Error(error.message) };
     }
+
+    this.analytics.track('invitacion_aceptada', access.userId);
 
     await this.loadHousehold();
     this.invitationsData.update(invs => invs.filter(i => i.id !== invitationId));
@@ -599,6 +608,7 @@ export class HouseholdService {
           newSet.add(expenseId);
           return newSet;
         });
+        this.analytics.track('gasto_compartido', access.userId);
       }
       return { error: error ? new Error(error.message) : null };
     }

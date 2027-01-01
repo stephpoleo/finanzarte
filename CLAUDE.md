@@ -14,7 +14,7 @@ npm run build          # compila en www/
 Probar todo en una copia local, con usuarios inventados:
 
 ```bash
-SUPABASE_URL=/sb SUPABASE_ANON_KEY=solo-pruebas node scripts/generate-env.js  # reemplaza environment*.ts
+SUPABASE_URL=/sb SUPABASE_ANON_KEY=solo-pruebas POSTHOG_KEY=solo-pruebas node scripts/generate-env.js  # reemplaza environment*.ts
 npm run build
 bash pruebas/scripts/preparar.sh /tmp/lab
 source /tmp/lab/entorno.sh
@@ -29,6 +29,7 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 
 - `src/app/features/`: pantallas (tablero, gastos, ahorros, sueldo, ajustes, acceso).
 - `src/app/core/services/`: datos y cálculos. Hogar y gastos compartidos: `household.service.ts`. Impuestos: `tax-calculation.service.ts`.
+- `src/app/core/services/analytics.service.ts`: lo único que se mide (PostHog), 7 eventos. Sin `POSTHOG_KEY` no envía nada.
 - `supabase/schema.sql` y `supabase/migrations/`: la base. Se aplican a mano en Supabase.
 - `pruebas/apps/finanzarte.mjs`: el recorrido. `pruebas/scripts/`: el laboratorio, que imita solo una parte de Supabase.
 
@@ -40,5 +41,6 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - Pregunta antes de unir a `main` (se publica solo), tocar la base real, publicar, pagar o invitar personas.
 - Nunca uses llaves, cuentas ni datos reales en las pruebas ni en el repositorio.
 - Toda tabla nueva lleva RLS. Lo personal no lo ve la pareja; lo del hogar no lo ve nadie de fuera.
+- A PostHog nunca van montos, nombres, correos ni nombres de gastos. Medir algo nuevo exige actualizar el aviso de privacidad.
 - Cada pantalla debe funcionar al recargarla o abrirla por dirección directa.
 - Reporta corto: si se puede usar, qué falla y un solo paso siguiente.
