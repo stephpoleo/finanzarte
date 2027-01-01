@@ -27,7 +27,7 @@
         <div class="hero-box full">
           <span class="box-label">Ahorro Recomendado</span>
           <span class="box-value">{{ savingsRecommendedAmount | currencyMxn }}/mes</span>
-          <span class="box-hint">100% para Largo Plazo</span>
+          <span class="box-hint">{{ paycheck.monthlySaving() > 0 ? 'Incluye lo que ya apartas para tus metas' : '100% para Largo Plazo' }}</span>
         </div>
       } @else {
         <!-- With short-term goals: show split -->

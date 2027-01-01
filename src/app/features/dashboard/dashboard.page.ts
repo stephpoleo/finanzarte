@@ -184,7 +184,7 @@ export class DashboardPage implements OnInit {
   }
 
   get emergencyAvailableSavings(): number {
-    return this.paycheck.monthlyLeft();
+    return this.paycheck.monthlyUnassigned();
   }
 
   // Emergency fund allocation driven by EMERGENCY_MILESTONES so all tabs agree

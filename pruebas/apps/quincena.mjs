@@ -165,6 +165,20 @@ try {
     await sol.abrir('/quincena');
     return entrada.includes('$9,250.00') && entrada.includes('Ya restamos $500.00 para tu ahorro') && banner.includes('$13,500.00') && banner.includes('antes de ahorrar');
   });
+  await paso('La recomendación parte de lo que queda después de las metas, igual en las tres pestañas', async () => {
+    await sol.abrir('/dashboard');
+    const caja = (clase) => sol.p.locator('.alloc-section-box.' + clase).innerText();
+    const [emergencia, ahorros] = [await caja('emergency'), await caja('goals')];
+    await sol.p.locator('.savings-allocation-card').screenshot({ path: path.join(FOTOS, '7b-reparto.png') });
+    await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    const recomendado = await sol.p.locator('.emergency-rec').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Ahorros' }).click();
+    const pestana = await sol.p.locator('app-ahorros-tab .hero-card').innerText();
+    await sol.abrir('/quincena');
+    // Quedan 13,500 al mes y 1,000 ya son para el viaje
+    return emergencia.includes('$12,500.00') && emergencia.includes('después de tus metas') && recomendado.includes('$12,500.00') && recomendado.includes('después de tus metas')
+      && ahorros.includes('Ya apartas $1,000.00 para tus metas') && /\$1,000\.00\s*$/.test(ahorros.trim()) && pestana.includes('$1,000.00/mes');
+  });
   await paso('Una meta a corto plazo también cuenta, y se cambia cuánto se aparta ahí mismo', async () => {
     await pool.query(`insert into short_term_goals (user_id, name, target_amount, current_amount, deadline, monthly_contribution) values ($1, 'Laptop', 9000, 0, '2027-09-30', 1500)`, [sol.id]);
     await sol.abrir('/quincena');

@@ -612,7 +612,7 @@
               <span class="alloc-section-title">Fondo de Emergencia</span>
               <span class="alloc-section-subtitle">
                 @if (emergencyRecommendedPct > 0) {
-                  {{ emergencyRecommendedPct }}% de lo que te queda · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
+                  {{ emergencyRecommendedPct }}% de lo que te queda{{ goalsAmount > 0 ? ' después de tus metas' : '' }} · {{ emergencyMonthsCovered | number:'1.1-1' }} meses cubiertos
                 } @else {
                   ✓ Meta alcanzada
                 }
@@ -633,7 +633,9 @@
             <div class="alloc-section-info">
               <span class="alloc-section-title">Ahorros</span>
               <span class="alloc-section-subtitle">
-                @if (emergencyRecommendedPct < 100) {
+                @if (goalsAmount > 0) {
+                  Ya apartas {{ goalsAmount | currencyMxn }} para tus metas
+                } @else if (emergencyRecommendedPct < 100) {
                   {{ 100 - emergencyRecommendedPct }}% de lo que te queda · Corto y largo plazo
                 } @else {
                   Primero completa tu fondo de emergencia

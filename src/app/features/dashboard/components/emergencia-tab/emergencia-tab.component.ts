@@ -156,7 +156,7 @@ export class EmergenciaTabComponent implements OnInit {
     public ratesService: FinancialRatesService,
     public allocationService: EmergencyAllocationService,
     private confirmDelete: ConfirmDeleteService,
-    private paycheck: PaycheckService,
+    public paycheck: PaycheckService,
     private incomeSources: IncomeSourceService
   ) {
     addIcons({

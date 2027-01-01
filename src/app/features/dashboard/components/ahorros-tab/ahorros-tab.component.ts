@@ -123,7 +123,7 @@ export class AhorrosTabComponent implements OnInit {
     public shortTermGoalSvc: ShortTermGoalService,
     public debts: DebtService,
     private confirmDelete: ConfirmDeleteService,
-    private paycheck: PaycheckService
+    public paycheck: PaycheckService
   ) {
     addIcons({
       leafOutline,
@@ -202,14 +202,9 @@ export class AhorrosTabComponent implements OnInit {
 
   get emergencyCurrentSavings(): number { return this.userSettings.emergencyCurrentSavings(); }
 
-  // Available savings from Presupuesto (income - expenses)
-  get availableSavings(): number {
-    return this.paycheck.monthlyLeft();
-  }
-
-  // Savings recommended amount (after emergency allocation)
+  // What the goals already set aside, plus what the emergency fund leaves
   get savingsRecommendedAmount(): number {
-    return this.availableSavings * (1 - this.emergencyRecommendedPct / 100);
+    return this.paycheck.monthlySaving() + this.paycheck.monthlyUnassigned() * (1 - this.emergencyRecommendedPct / 100);
   }
 
   // Short-term allocation (sum of monthly contributions)
