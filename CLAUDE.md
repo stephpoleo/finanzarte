@@ -1,0 +1,44 @@
+# Finanzarte
+
+Finanzas personales y en pareja para México. Ionic 8 + Angular 21, Supabase y Vercel.
+Los textos de la app y los reportes van en español neutro. Este repositorio es público.
+
+## Comandos
+
+```bash
+npm ci
+npm start              # desarrollo (antes, copia environment.example.ts a environment.ts)
+npm run build          # compila en www/
+```
+
+Probar todo en una copia local, con usuarios inventados:
+
+```bash
+SUPABASE_URL=/sb SUPABASE_ANON_KEY=solo-pruebas node scripts/generate-env.js  # reemplaza environment*.ts
+npm run build
+bash pruebas/scripts/preparar.sh /tmp/lab
+source /tmp/lab/entorno.sh
+(cd /tmp/lab && node apps/finanzarte.mjs "$OLDPWD")      # capturas en /tmp/lab/capturas
+bash pruebas/scripts/preparar.sh /tmp/lab apagar
+```
+
+`preparar.sh` copia `pruebas/` al laboratorio: córrelo de nuevo si cambias una prueba.
+GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
+
+## Estructura
+
+- `src/app/features/`: pantallas (tablero, gastos, ahorros, sueldo, ajustes, acceso).
+- `src/app/core/services/`: datos y cálculos. Hogar y gastos compartidos: `household.service.ts`. Impuestos: `tax-calculation.service.ts`.
+- `supabase/schema.sql` y `supabase/migrations/`: la base. Se aplican a mano en Supabase.
+- `pruebas/apps/finanzarte.mjs`: el recorrido. `pruebas/scripts/`: el laboratorio, que imita solo una parte de Supabase.
+
+## Reglas
+
+- Prueba cada cambio sin que te lo pidan. Si el recorrido no lo cubre, agrega una prueba.
+- Si una prueba falla, corrige la causa. Nunca la quites ni la aflojes.
+- Puedes crear ramas, abrir pull requests y corregir fallas por tu cuenta.
+- Pregunta antes de unir a `main` (se publica solo), tocar la base real, publicar, pagar o invitar personas.
+- Nunca uses llaves, cuentas ni datos reales en las pruebas ni en el repositorio.
+- Toda tabla nueva lleva RLS. Lo personal no lo ve la pareja; lo del hogar no lo ve nadie de fuera.
+- Cada pantalla debe funcionar al recargarla o abrirla por dirección directa.
+- Reporta corto: si se puede usar, qué falla y un solo paso siguiente.

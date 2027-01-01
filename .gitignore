@@ -82,3 +82,7 @@ Thumbs.db
 .claude
 .docs/
 .vercel
+
+# Pruebas
+/pruebas/node_modules
+/pruebas/capturas
