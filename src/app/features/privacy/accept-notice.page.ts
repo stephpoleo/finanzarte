@@ -12,77 +12,70 @@ import { ConsentFieldsComponent } from './consent-fields.component';
   standalone: true,
   imports: [IonButton, IonContent, IonSpinner, ConsentFieldsComponent],
   template: `
-    <ion-content class="ion-padding">
-      <main>
-        <h1>Tu privacidad en Finanzarte</h1>
-        <p class="intro">Antes de continuar, revisa cómo cuidamos tus datos. Tu información sigue guardada.</p>
+    <ion-content>
+      <main class="page-cards">
+        <section class="page-card">
+          <h1>Tu privacidad en Finanzarte</h1>
+          <p class="intro">Antes de continuar, revisa cómo cuidamos tus datos. Tu información sigue guardada.</p>
 
-        <app-consent-fields [(accepted)]="accepted" [(measuring)]="measuring"></app-consent-fields>
+          <app-consent-fields [(accepted)]="accepted" [(measuring)]="measuring"></app-consent-fields>
 
-        @if (errorMessage()) {
-          <p class="error" role="alert">{{ errorMessage() }}</p>
-        }
-
-        <ion-button class="continue-button" expand="block" [disabled]="!accepted() || isSaving()" (click)="accept()">
-          @if (isSaving()) {
-            <ion-spinner name="crescent"></ion-spinner>
-          } @else {
-            Continuar
+          @if (errorMessage()) {
+            <p class="error" role="alert">{{ errorMessage() }}</p>
           }
-        </ion-button>
 
-        <p class="decline">¿No estás de acuerdo? Puedes salir sin aceptar o eliminar tu cuenta.</p>
-        <ion-button expand="block" fill="outline" (click)="auth.signOut()">Cerrar sesión</ion-button>
-        <ion-button expand="block" fill="clear" color="danger" (click)="deletion.confirm()">Eliminar mi cuenta</ion-button>
+          <ion-button class="continue-button" expand="block" [disabled]="!accepted() || isSaving()" (click)="accept()">
+            @if (isSaving()) {
+              <ion-spinner name="crescent"></ion-spinner>
+            } @else {
+              Continuar
+            }
+          </ion-button>
+        </section>
+
+        <section class="page-card blue">
+          <h2>¿No estás de acuerdo?</h2>
+          <p class="intro">Puedes salir sin aceptar o eliminar tu cuenta.</p>
+          <button type="button" class="row-action" (click)="auth.signOut()">Cerrar sesión</button>
+          <button type="button" class="row-action danger" (click)="deletion.confirm()">Eliminar mi cuenta</button>
+        </section>
       </main>
     </ion-content>
   `,
   styles: [`
-    ion-content {
-      --background: var(--ion-background-color, #ffffff);
-      --consent-text: var(--ion-text-color, #1f2937);
-      --consent-box: var(--ion-background-color, #ffffff);
-      --error: #b91c1c;
-      color: var(--consent-text);
-    }
-
-    @media (prefers-color-scheme: dark) {
-      ion-content {
-        --consent-link: #93a5ff;
-        --error: #ff7a85;
-      }
-    }
-
-    main {
-      max-width: 480px;
-      margin: 0 auto;
-      padding: 24px 0;
-    }
-
-    h1 {
+    h1, h2 {
       margin: 0 0 8px;
-      font-size: 1.5rem;
+      font-size: 1.375rem;
       font-weight: 600;
     }
 
+    h2 {
+      font-size: 1rem;
+    }
+
     .intro {
-      margin: 0 0 16px;
+      margin: 0 0 12px;
       line-height: 1.5;
     }
 
-    .decline {
-      margin: 28px 0 8px;
+    .error {
+      color: #b91c1c;
       font-size: 0.875rem;
-      opacity: 0.85;
     }
 
-    .error {
-      color: var(--error);
-      font-size: 0.875rem;
+    .row-action {
+      width: 100%;
+      margin-top: 12px;
+      font-size: 0.9375rem;
     }
 
     ion-button {
+      --border-radius: 10px;
+      --box-shadow: none;
       min-height: 48px;
+      font-weight: 600;
+      letter-spacing: 0;
+      text-transform: none;
     }
   `],
 })

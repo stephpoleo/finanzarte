@@ -29,18 +29,17 @@ import { PRIVACY_CONTACT } from '../../data/privacy-notice';
       Opcional: acepto que midan mi uso de la app para mejorarla, sin montos ni nombres.
     </ion-checkbox>
   `,
-  // Dark text by default, for the white sign-up card. A page that follows dark mode sets the variables.
   styles: [`
     :host {
       display: block;
       margin: 8px 0;
-      color: var(--consent-text, #1f2937);
+      color: #1f2937;
     }
 
     .short-notice {
       font-size: 0.8125rem;
       line-height: 1.45;
-      opacity: 0.85;
+      color: #4b5563;
       overflow-wrap: anywhere;
     }
 
@@ -52,7 +51,7 @@ import { PRIVACY_CONTACT } from '../../data/privacy-notice';
       display: flex;
       align-items: center;
       min-height: 44px;
-      color: var(--consent-link, #4361ee);
+      color: #4361ee;
       font-size: 0.875rem;
       font-weight: 600;
     }
@@ -64,7 +63,6 @@ import { PRIVACY_CONTACT } from '../../data/privacy-notice';
       font-size: 0.875rem;
       line-height: 1.4;
       --size: 22px;
-      --checkbox-background: var(--consent-box, #ffffff);
     }
 
     ion-checkbox::part(label) {

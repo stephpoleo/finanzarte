@@ -57,7 +57,7 @@ import { AuthService } from '../../../core/services/auth.service';
           <div class="login-card">
             <form [formGroup]="loginForm" (ngSubmit)="onSubmit()">
               <ion-item lines="none" class="input-item">
-                <ion-icon name="mail-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="mail-outline" slot="start"></ion-icon>
                 <ion-input
                   type="email"
                   formControlName="email"
@@ -67,7 +67,7 @@ import { AuthService } from '../../../core/services/auth.service';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                 <ion-input
                   type="password"
                   formControlName="password"
@@ -96,7 +96,7 @@ import { AuthService } from '../../../core/services/auth.service';
                   <ion-spinner name="crescent"></ion-spinner>
                 } @else {
                   <span>Entrar</span>
-                  <ion-icon name="arrow-forward" slot="end"></ion-icon>
+                  <ion-icon aria-hidden="true" name="arrow-forward" slot="end"></ion-icon>
                 }
               </ion-button>
             </form>
@@ -232,7 +232,7 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       ion-input-password-toggle::part(icon) {
-        color: #4f6df5;
+        color: #4361ee;
       }
 
       .error-text {
@@ -273,9 +273,10 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       .forgot-link button {
+        min-height: 44px;
         background: none;
         border: none;
-        color: #4f6df5;
+        color: #4361ee;
         font-size: 0.875rem;
         font-weight: 500;
         cursor: pointer;
@@ -310,7 +311,7 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       .register-link a {
-        color: #4f6df5;
+        color: #4361ee;
         text-decoration: none;
         font-weight: 600;
       }

@@ -45,6 +45,7 @@ import {
 } from '../../../../models/debt.model';
 import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-deudas-tab',
@@ -93,7 +94,8 @@ export class DeudasTabComponent implements OnInit {
     public creditCardCalc: CreditCardCalculatorService,
     public userSettings: UserSettingsService,
     public incomeSources: IncomeSourceService,
-    public expenses: ExpenseService
+    public expenses: ExpenseService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       cardOutline,
@@ -221,8 +223,11 @@ export class DeudasTabComponent implements OnInit {
     this.closeForm();
   }
 
-  async deleteDebt(id: string): Promise<void> {
-    await this.debtService.deleteDebt(id);
+  async deleteDebt(debt: Debt): Promise<void> {
+    await this.confirmDelete.ask({
+      name: debt.name,
+      action: () => this.debtService.deleteDebt(debt.id)
+    });
   }
 
   async markPaidOff(id: string): Promise<void> {

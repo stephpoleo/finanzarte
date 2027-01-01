@@ -59,8 +59,8 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
       <div class="register-page">
         <div class="register-container">
           <!-- Back Button -->
-          <a routerLink="/auth/login" class="back-button">
-            <ion-icon name="arrow-back"></ion-icon>
+          <a routerLink="/auth/login" class="back-button" aria-label="Volver a entrar">
+            <ion-icon aria-hidden="true" name="arrow-back"></ion-icon>
           </a>
 
           <!-- Logo Section -->
@@ -76,7 +76,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
           <div class="register-card">
             <form [formGroup]="registerForm" (ngSubmit)="onSubmit()">
               <ion-item lines="none" class="input-item">
-                <ion-icon name="person-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="person-outline" slot="start"></ion-icon>
                 <ion-input
                   type="text"
                   formControlName="fullName"
@@ -86,7 +86,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
               </ion-item>
 
               <ion-item lines="none" class="input-item birthdate-item">
-                <ion-icon name="calendar-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="calendar-outline" slot="start"></ion-icon>
                 <ion-label>Fecha de nacimiento</ion-label>
                 <ion-datetime-button
                   datetime="birthdate"
@@ -108,7 +108,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="mail-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="mail-outline" slot="start"></ion-icon>
                 <ion-input
                   type="email"
                   formControlName="email"
@@ -118,7 +118,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                 <ion-input
                   type="password"
                   formControlName="password"
@@ -132,7 +132,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
               </ion-item>
 
               <ion-item lines="none" class="input-item">
-                <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                 <ion-input
                   type="password"
                   formControlName="confirmPassword"
@@ -169,7 +169,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
                   <ion-spinner name="crescent"></ion-spinner>
                 } @else {
                   <span>Crear cuenta</span>
-                  <ion-icon name="arrow-forward" slot="end"></ion-icon>
+                  <ion-icon aria-hidden="true" name="arrow-forward" slot="end"></ion-icon>
                 }
               </ion-button>
             </form>
@@ -337,7 +337,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
       }
 
       ion-input-password-toggle::part(icon) {
-        color: #4f6df5;
+        color: #4361ee;
       }
 
       .error-text,
@@ -386,7 +386,7 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
       }
 
       .login-link a {
-        color: #4f6df5;
+        color: #4361ee;
         text-decoration: none;
         font-weight: 600;
       }
@@ -458,8 +458,8 @@ import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
         }
 
         .back-button {
-          width: 36px;
-          height: 36px;
+          width: 44px;
+          height: 44px;
         }
 
         .back-button ion-icon {

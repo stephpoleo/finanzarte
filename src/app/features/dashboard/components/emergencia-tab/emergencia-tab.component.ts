@@ -54,6 +54,7 @@ interface EmergencyMilestone {
   months: number;
   emoji: string;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-emergencia-tab',
@@ -150,7 +151,8 @@ export class EmergenciaTabComponent implements OnInit {
     public userSettings: UserSettingsService,
     public cancellableExpenses: CancellableExpenseService,
     public ratesService: FinancialRatesService,
-    public allocationService: EmergencyAllocationService
+    public allocationService: EmergencyAllocationService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       shieldCheckmarkOutline,
@@ -264,9 +266,14 @@ export class EmergenciaTabComponent implements OnInit {
     this.syncCurrentSavingsToTotal();
   }
 
-  disableCash(): void {
-    this.userSettings.updateEmergencySettings({ emergency_cash_amount: 0 });
-    this.syncCurrentSavingsToTotal();
+  async disableCash(): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: 'Efectivo físico',
+      action: async () => {
+        await this.userSettings.updateEmergencySettings({ emergency_cash_amount: 0 });
+      }
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 
   useCashRecommendation(): void {
@@ -402,8 +409,11 @@ export class EmergenciaTabComponent implements OnInit {
     this.resetCancellableForm();
   }
 
-  async deleteCancellableExpense(id: string): Promise<void> {
-    await this.cancellableExpenses.deleteExpense(id);
+  async deleteCancellableExpense(expense: CancellableExpense): Promise<void> {
+    await this.confirmDelete.ask({
+      name: expense.name,
+      action: () => this.cancellableExpenses.deleteExpense(expense.id)
+    });
   }
 
   getCategoryLabel(category: CancellableCategory): string {
@@ -536,9 +546,12 @@ export class EmergenciaTabComponent implements OnInit {
     this.syncCurrentSavingsToTotal();
   }
 
-  async deleteSofipoAllocation(id: string): Promise<void> {
-    await this.allocationService.deleteSofipoAllocation(id);
-    this.syncCurrentSavingsToTotal();
+  async deleteSofipoAllocation(alloc: SofipoAllocation): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: alloc.sofipo_name,
+      action: () => this.allocationService.deleteSofipoAllocation(alloc.id)
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 
   getTermLabel(termDays: number): string {
@@ -585,7 +598,10 @@ export class EmergenciaTabComponent implements OnInit {
   }
 
   async deleteCetesAllocation(): Promise<void> {
-    await this.allocationService.deleteCetesAllocation();
-    this.syncCurrentSavingsToTotal();
+    const deleted = await this.confirmDelete.ask({
+      name: 'CETES',
+      action: () => this.allocationService.deleteCetesAllocation()
+    });
+    if (deleted) this.syncCurrentSavingsToTotal();
   }
 }

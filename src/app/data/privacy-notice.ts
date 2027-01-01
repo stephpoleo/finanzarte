@@ -8,7 +8,7 @@ export const PRIVACY_CONTACT = {
   responsible: '[PENDIENTE: nombre completo de quien responde por la app]',
   address: '[PENDIENTE: domicilio completo, con país]',
   email: '[PENDIENTE: correo de privacidad]',
-  dataRegion: '[PENDIENTE: país o región de Supabase]',
+  dataRegion: 'Estados Unidos (Oregón)',
 };
 
 /** Change it when the notice changes in substance: everyone is asked to accept again. */

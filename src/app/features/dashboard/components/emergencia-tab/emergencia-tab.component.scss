@@ -15,6 +15,7 @@
 }
 
 .sub-tab {
+  min-height: 44px;
   flex: 1;
   display: flex;
   align-items: center;
@@ -26,7 +27,7 @@
   border-radius: 10px;
   font-size: 0.875rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
   cursor: pointer;
   transition: all 0.2s ease;
 
@@ -35,7 +36,7 @@
   }
 
   &.active {
-    background: #06b6d4;
+    background: #0e7490;
     color: white;
     box-shadow: 0 2px 8px rgba(6, 182, 212, 0.3);
   }
@@ -270,7 +271,7 @@
 .toggle-label {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .toggle-buttons {
@@ -281,18 +282,19 @@
 }
 
 .toggle-btn {
+  min-height: 44px;
   padding: 6px 14px;
   border: none;
   background: transparent;
   border-radius: 6px;
   font-size: 0.8rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
   cursor: pointer;
   transition: all 0.2s ease;
 
   &.active {
-    background: #06b6d4;
+    background: #0e7490;
     color: white;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   }
@@ -322,7 +324,7 @@
 
 .card-subtitle {
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin: 2px 0 0;
 }
 
@@ -342,20 +344,20 @@
 }
 
 .icon-cyan {
-  color: #06b6d4;
+  color: #0e7490;
   font-size: 24px;
 }
 
 .add-btn {
-  width: 36px;
-  height: 36px;
+  width: 44px;
+  height: 44px;
   display: flex;
   align-items: center;
   justify-content: center;
   background: #f3f4f6;
   border: none;
   border-radius: 8px;
-  color: #6b7280;
+  color: #4b5563;
   cursor: pointer;
 
   &:hover {
@@ -409,7 +411,7 @@
   gap: 10px;
 
   .check {
-    color: #06b6d4;
+    color: #0e7490;
     font-size: 20px;
   }
 
@@ -428,7 +430,7 @@
 .milestone-target {
   display: block;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
   margin-top: 2px;
 }
 
@@ -466,18 +468,19 @@
 }
 
 .mode-btn {
+  min-height: 44px;
   padding: 6px 12px;
   border: none;
   background: transparent;
   border-radius: 6px;
   font-size: 0.75rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
   cursor: pointer;
   transition: all 0.2s ease;
 
   &.active {
-    background: #06b6d4;
+    background: #0e7490;
     color: white;
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   }
@@ -527,7 +530,7 @@
 .alloc-label {
   font-size: 0.8rem;
   font-weight: 500;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .alloc-value {
@@ -575,14 +578,14 @@
 .alloc-pct {
   font-size: 0.8rem;
   font-weight: 600;
-  color: #10b981;
+  color: #047857;
   min-width: 36px;
   text-align: right;
 }
 
 .alloc-limit {
   font-size: 0.65rem;
-  color: #9ca3af;
+  color: #4b5563;
 }
 
 .alloc-note {
@@ -593,7 +596,7 @@
 
 .alloc-hint {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: #4b5563;
   margin: 8px 0 0;
   padding: 10px 12px;
   background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%);
@@ -682,19 +685,19 @@
 .rate-number {
   font-size: 1.4rem;
   font-weight: 700;
-  color: #10b981;
+  color: #047857;
   line-height: 1;
 }
 
 .rate-period {
   font-size: 0.7rem;
-  color: #6b7280;
+  color: #4b5563;
   margin-top: 2px;
 }
 
 .sofipo-term {
   font-size: 0.7rem;
-  color: #9ca3af;
+  color: #4b5563;
   background: rgba(0, 0, 0, 0.04);
   padding: 3px 8px;
   border-radius: 6px;
@@ -710,7 +713,7 @@
   align-items: center;
   gap: 6px;
   font-size: 0.75rem;
-  color: #059669;
+  color: #047857;
   background: #ecfdf5;
   padding: 6px 12px;
   border-radius: 20px;
@@ -724,7 +727,7 @@
 .loading-indicator {
   padding: 2rem 1rem;
   text-align: center;
-  color: #6b7280;
+  color: #4b5563;
   font-style: italic;
   font-size: 0.875rem;
 }
@@ -738,7 +741,7 @@
 
   .rates-updated {
     font-size: 0.7rem;
-    color: #9ca3af;
+    color: #4b5563;
   }
 }
 
@@ -863,6 +866,7 @@
 }
 
 .tips-header {
+  min-height: 44px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -941,7 +945,7 @@
   .btn-primary {
     flex: 1;
     height: 44px;
-    background: #06b6d4;
+    background: #0e7490;
     color: white;
     border: none;
     border-radius: 8px;
@@ -958,7 +962,7 @@
     height: 44px;
     padding: 0 20px;
     background: white;
-    color: #6b7280;
+    color: #4b5563;
     border: 1px solid #e5e7eb;
     border-radius: 8px;
     font-size: 0.9rem;
@@ -1018,7 +1022,7 @@
 
 .cancellable-meta {
   font-size: 0.7rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .cancellable-right {
@@ -1030,35 +1034,13 @@
 .cancellable-amount {
   font-size: 0.9rem;
   font-weight: 600;
-  color: #0891b2;
-}
-
-.cancellable-delete {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: #9ca3af;
-  cursor: pointer;
-
-  &:hover {
-    background: #fef2f2;
-    color: #ef4444;
-  }
-
-  ion-icon {
-    font-size: 18px;
-  }
+  color: #0e7490;
 }
 
 .empty-msg {
   text-align: center;
   padding: 24px;
-  color: #9ca3af;
+  color: #4b5563;
   font-size: 0.875rem;
   margin: 0;
 }
@@ -1114,7 +1096,7 @@
     border: 1px solid #a7f3d0;
 
     .summary-value {
-      color: #059669;
+      color: #047857;
       font-weight: 700;
     }
   }
@@ -1122,7 +1104,7 @@
 
 .summary-label {
   font-size: 0.8rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .summary-value {
@@ -1131,7 +1113,7 @@
   color: #1f2937;
 
   &.assigned {
-    color: #06b6d4;
+    color: #0e7490;
   }
 }
 
@@ -1151,7 +1133,7 @@
   ion-icon {
     flex-shrink: 0;
     font-size: 18px;
-    color: #d97706;
+    color: #b45309;
     margin-top: 1px;
   }
 }
@@ -1216,7 +1198,7 @@
     margin-top: 16px;
 
     .btn-primary {
-      background: #06b6d4;
+      background: #0e7490;
 
       &:hover {
         background: #0891b2;
@@ -1237,7 +1219,7 @@
   .rate-suffix {
     font-size: 0.9rem;
     font-weight: 600;
-    color: #6b7280;
+    color: #4b5563;
   }
 }
 
@@ -1292,7 +1274,7 @@
 
 .allocation-meta {
   font-size: 0.7rem;
-  color: #6b7280;
+  color: #4b5563;
 }
 
 .allocation-amount {
@@ -1304,40 +1286,6 @@
   border-radius: 12px;
   font-size: 0.85rem;
   font-weight: 700;
-}
-
-.allocation-actions {
-  display: flex;
-  gap: 4px;
-  flex-shrink: 0;
-}
-
-.action-btn {
-  width: 32px;
-  height: 32px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  background: transparent;
-  border: none;
-  border-radius: 6px;
-  color: #9ca3af;
-  cursor: pointer;
-  transition: all 0.2s ease;
-
-  ion-icon {
-    font-size: 18px;
-  }
-
-  &.edit:hover {
-    background: #ecfeff;
-    color: #06b6d4;
-  }
-
-  &.delete:hover {
-    background: #fef2f2;
-    color: #ef4444;
-  }
 }
 
 /* ==================== Physical Cash Allocation ==================== */
@@ -1366,7 +1314,7 @@
   .currency-prefix {
     font-size: 1.25rem;
     font-weight: 700;
-    color: #6b7280;
+    color: #4b5563;
   }
 
   .cash-input {
@@ -1392,12 +1340,13 @@
   gap: 8px;
   margin-top: 8px;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #4b5563;
 
   .link-btn {
+    min-height: 44px;
     background: none;
     border: none;
-    color: #06b6d4;
+    color: #0e7490;
     font-size: 0.75rem;
     font-weight: 600;
     cursor: pointer;
@@ -1457,7 +1406,7 @@
   gap: 6px;
   margin-top: 10px;
   font-size: 0.7rem;
-  color: #9ca3af;
+  color: #4b5563;
   line-height: 1.4;
 
   ion-icon {

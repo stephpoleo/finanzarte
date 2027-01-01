@@ -94,7 +94,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
             @if (isSaving()) {
               <ion-spinner name="crescent"></ion-spinner>
             } @else {
-              <ion-icon name="checkmark-circle-outline" slot="start"></ion-icon>
+              <ion-icon aria-hidden="true" name="checkmark-circle-outline" slot="start"></ion-icon>
               Guardar Salario
             }
           </ion-button>
@@ -106,7 +106,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
         <ion-card class="breakdown-card">
           <ion-card-header>
             <ion-card-title>
-              <ion-icon name="calculator-outline"></ion-icon>
+              <ion-icon aria-hidden="true" name="calculator-outline"></ion-icon>
               Desglose de Impuestos
             </ion-card-title>
           </ion-card-header>
@@ -177,7 +177,7 @@ import { PercentagePipe } from '../../shared/pipes/percentage.pipe';
         <ion-card class="info-card">
           <ion-card-content>
             <div class="info-content">
-              <ion-icon name="information-circle-outline" color="primary"></ion-icon>
+              <ion-icon aria-hidden="true" name="information-circle-outline" color="primary"></ion-icon>
               <div>
                 <p><strong>Nota:</strong> Este cálculo es una estimación basada en las tablas oficiales del SAT para {{ taxYear }}. El cálculo real puede variar según tu situación fiscal específica, deducciones personales y otros factores.</p>
               </div>

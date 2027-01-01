@@ -1,45 +1,28 @@
-import { Component, OnInit, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { Component, computed, signal } from '@angular/core';
+import { Router } from '@angular/router';
 import {
   IonContent,
   IonHeader,
   IonToolbar,
-  IonTitle,
-  IonButtons,
-  IonBackButton,
-  IonButton,
   IonIcon,
-  IonSegment,
-  IonSegmentButton,
-  IonLabel,
-  IonList,
-  IonItem,
-  IonItemSliding,
-  IonItemOptions,
-  IonItemOption,
-  IonFab,
-  IonFabButton,
-  IonCard,
-  IonCardContent,
-  IonText,
   IonRefresher,
   IonRefresherContent,
-  AlertController,
-  ToastController,
-  RefresherEventDetail
+  NavController,
+  RefresherEventDetail,
+  ViewWillEnter
 } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
   addOutline,
+  airplaneOutline,
+  arrowBackOutline,
   trashOutline,
   createOutline,
-  walletOutline,
   homeOutline,
   flashOutline,
   cardOutline,
   cashOutline,
+  peopleOutline,
   restaurantOutline,
   carOutline,
   gameControllerOutline,
@@ -48,58 +31,36 @@ import {
   ellipsisHorizontalOutline
 } from 'ionicons/icons';
 import { ExpenseService } from '../../core/services/expense.service';
-import { Expense, EXPENSE_CATEGORIES, ExpenseType } from '../../models';
+import { HouseholdService } from '../../core/services/household.service';
+import { IncomeSourceService } from '../../core/services/income-source.service';
+import { Expense, EXPENSE_CATEGORIES, EXPENSE_CATEGORY_COLORS, ExpenseType } from '../../models';
+import { ConfirmDeleteService } from '../../shared/confirm-delete.service';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 
 @Component({
   selector: 'app-expenses',
   standalone: true,
   imports: [
-    CommonModule,
-    FormsModule,
-    RouterLink,
     IonContent,
     IonHeader,
     IonToolbar,
-    IonTitle,
-    IonButtons,
-    IonBackButton,
-    IonButton,
     IonIcon,
-    IonSegment,
-    IonSegmentButton,
-    IonLabel,
-    IonList,
-    IonItem,
-    IonItemSliding,
-    IonItemOptions,
-    IonItemOption,
-    IonFab,
-    IonFabButton,
-    IonCard,
-    IonCardContent,
-    IonText,
     IonRefresher,
     IonRefresherContent,
     CurrencyMxnPipe
   ],
   template: `
-    <ion-header>
-      <ion-toolbar>
-        <ion-buttons slot="start">
-          <ion-back-button defaultHref="/dashboard"></ion-back-button>
-        </ion-buttons>
-        <ion-title>Gastos</ion-title>
-      </ion-toolbar>
-      <ion-toolbar>
-        <ion-segment [(ngModel)]="selectedType" (ionChange)="onSegmentChange()">
-          <ion-segment-button value="fixed">
-            <ion-label>Fijos</ion-label>
-          </ion-segment-button>
-          <ion-segment-button value="variable">
-            <ion-label>Variables</ion-label>
-          </ion-segment-button>
-        </ion-segment>
+    <ion-header class="ion-no-border">
+      <ion-toolbar class="page-toolbar">
+        <div class="page-top">
+          <button type="button" class="row-action" aria-label="Volver al inicio" (click)="goBack()">
+            <ion-icon aria-hidden="true" name="arrow-back-outline"></ion-icon>
+          </button>
+          <div>
+            <h1>Gastos</h1>
+            <p>Lo que pagas cada mes</p>
+          </div>
+        </div>
       </ion-toolbar>
     </ion-header>
 
@@ -108,160 +69,161 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
         <ion-refresher-content></ion-refresher-content>
       </ion-refresher>
 
-      <!-- Total Card -->
-      <ion-card class="total-card">
-        <ion-card-content>
-          <div class="total-content">
-            <div class="total-info">
-              <span class="total-label">
-                Total {{ selectedType() === 'fixed' ? 'Gastos Fijos' : 'Gastos Variables' }}
-              </span>
-              <span class="total-amount">
-                {{ (selectedType() === 'fixed' ? expenses.totalFixedExpenses() : expenses.totalVariableExpenses()) | currencyMxn }}
-              </span>
-            </div>
-            <ion-icon name="wallet-outline" color="primary"></ion-icon>
-          </div>
-        </ion-card-content>
-      </ion-card>
-
-      @if (filteredExpenses().length === 0) {
-        <div class="empty-state">
-          <ion-icon name="wallet-outline" color="medium"></ion-icon>
-          <p>No hay gastos {{ selectedType() === 'fixed' ? 'fijos' : 'variables' }}</p>
-          <ion-button fill="outline" routerLink="/expenses/add" [queryParams]="{ type: selectedType() }">
-            <ion-icon name="add-outline" slot="start"></ion-icon>
-            Agregar Gasto
-          </ion-button>
+      <main class="page-cards">
+        <div class="segmented" role="group" aria-label="Tipo de gasto">
+          <button type="button" [class.active]="isFixed()" [attr.aria-pressed]="isFixed()" (click)="selectedType.set('fixed')">Fijos</button>
+          <button type="button" [class.active]="!isFixed()" [attr.aria-pressed]="!isFixed()" (click)="selectedType.set('variable')">Variables</button>
         </div>
-      } @else {
-        <ion-list>
-          @for (expense of filteredExpenses(); track expense.id) {
-            <ion-item-sliding>
-              <ion-item [routerLink]="['/expenses/edit', expense.id]">
-                <ion-icon
-                  [name]="getCategoryIcon(expense.category)"
-                  slot="start"
-                  color="primary"
-                ></ion-icon>
-                <ion-label>
-                  <h2>{{ expense.name }}</h2>
-                  <p>{{ getCategoryLabel(expense.category) }}</p>
-                </ion-label>
-                <ion-text slot="end" class="expense-amount">
-                  {{ expense.amount | currencyMxn }}
-                </ion-text>
-              </ion-item>
 
-              <ion-item-options side="end">
-                <ion-item-option color="danger" (click)="deleteExpense(expense)">
-                  <ion-icon name="trash-outline" slot="icon-only"></ion-icon>
-                </ion-item-option>
-              </ion-item-options>
-            </ion-item-sliding>
+        <section class="page-card blue">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="card-outline"></ion-icon></span>
+            <h2>{{ isFixed() ? 'Gastos fijos' : 'Gastos variables' }}</h2>
+            <button type="button" class="card-add" aria-label="Agregar gasto" (click)="addExpense()">
+              <ion-icon aria-hidden="true" name="add-outline"></ion-icon>
+            </button>
+          </div>
+          <p class="card-amount">{{ total() | currencyMxn }}</p>
+          @if (hasShared()) {
+            <p class="card-note">Precio completo. De estos gastos te tocan {{ myTotal() | currencyMxn }}.</p>
           }
-        </ion-list>
-      }
 
-      <ion-fab slot="fixed" vertical="bottom" horizontal="end">
-        <ion-fab-button routerLink="/expenses/add" [queryParams]="{ type: selectedType() }">
-          <ion-icon name="add-outline"></ion-icon>
-        </ion-fab-button>
-      </ion-fab>
+          @if (list().length === 0) {
+            <p class="card-empty">Aún no tienes gastos {{ isFixed() ? 'fijos' : 'variables' }}. Agrega el primero con el botón +.</p>
+          } @else {
+            <ul>
+              @for (expense of list(); track expense.id) {
+                <li>
+                  <div class="expense-main">
+                    <span class="item-icon" [style.background]="categoryColor(expense)">
+                      <ion-icon aria-hidden="true" [name]="category(expense).icon"></ion-icon>
+                    </span>
+                    <div class="expense-info">
+                      <span class="expense-name">{{ expense.name }}</span>
+                      <span class="expense-cat">{{ category(expense).label }}</span>
+                    </div>
+                    <div class="expense-values">
+                      <span class="expense-amt">{{ expense.amount | currencyMxn }}</span>
+                      @if (household.isSharedExpense(expense.id)) {
+                        <span class="my-share">Te toca {{ myShare(expense) | currencyMxn }}</span>
+                      }
+                    </div>
+                  </div>
+                  <div class="row-actions">
+                    @if (household.isInHousehold()) {
+                      <button type="button" class="row-action share" [class.shared]="household.isSharedExpense(expense.id)"
+                        [attr.aria-pressed]="household.isSharedExpense(expense.id)" [attr.aria-label]="'Compartir ' + expense.name + ' con tu pareja'"
+                        (click)="household.toggleSharedExpense(expense.id)">
+                        <ion-icon aria-hidden="true" name="people-outline"></ion-icon>
+                        {{ household.isSharedExpense(expense.id) ? 'Compartido' : 'Compartir' }}
+                      </button>
+                    }
+                    <button type="button" class="row-action" [attr.aria-label]="'Editar ' + expense.name" (click)="editExpense(expense)">
+                      <ion-icon aria-hidden="true" name="create-outline"></ion-icon>
+                    </button>
+                    <button type="button" class="row-action danger" [attr.aria-label]="'Borrar ' + expense.name" (click)="deleteExpense(expense)">
+                      <ion-icon aria-hidden="true" name="trash-outline"></ion-icon>
+                    </button>
+                  </div>
+                </li>
+              }
+            </ul>
+          }
+        </section>
+      </main>
     </ion-content>
   `,
   styles: [`
-    .total-card {
-      margin: 16px;
+    ul {
+      margin: 8px 0 0;
+      padding: 0;
+      list-style: none;
     }
 
-    .total-content {
+    li {
+      padding: 12px 0;
+      border-top: 1px solid #f3f4f6;
+    }
+
+    li:first-child {
+      border-top: none;
+    }
+
+    li:last-child {
+      padding-bottom: 0;
+    }
+
+    .expense-main {
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      gap: 10px;
+      margin-bottom: 8px;
     }
 
-    .total-info {
-      display: flex;
-      flex-direction: column;
+    .expense-info {
+      flex: 1;
+      min-width: 0;
     }
 
-    .total-label {
+    .expense-name,
+    .expense-amt {
+      display: block;
       font-size: 0.875rem;
-      color: var(--ion-color-medium);
-    }
-
-    .total-amount {
-      font-size: 1.5rem;
-      font-weight: 700;
-      color: var(--ion-text-color);
-    }
-
-    .total-content ion-icon {
-      font-size: 32px;
-    }
-
-    .empty-state {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      padding: 48px 16px;
-      text-align: center;
-    }
-
-    .empty-state ion-icon {
-      font-size: 64px;
-      margin-bottom: 16px;
-    }
-
-    .empty-state p {
-      color: var(--ion-color-medium);
-      margin-bottom: 16px;
-    }
-
-    ion-list {
-      padding: 0 16px;
-    }
-
-    ion-item {
-      --padding-start: 0;
-      --inner-padding-end: 0;
-    }
-
-    ion-item ion-icon[slot="start"] {
-      margin-right: 16px;
-      font-size: 24px;
-    }
-
-    .expense-amount {
       font-weight: 600;
-      font-size: 1rem;
     }
 
-    ion-fab {
-      margin-bottom: 16px;
-      margin-right: 8px;
+    .expense-name {
+      overflow-wrap: anywhere;
+    }
+
+    .expense-cat {
+      font-size: 0.75rem;
+      color: #4b5563;
+    }
+
+    .expense-values {
+      flex-shrink: 0;
+      text-align: right;
+    }
+
+    .my-share {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: #1d4ed8;
+    }
+
+    .share {
+      margin-right: auto;
     }
   `]
 })
-export class ExpensesPage implements OnInit {
+export class ExpensesPage implements ViewWillEnter {
   selectedType = signal<ExpenseType>('fixed');
+  isFixed = computed(() => this.selectedType() === 'fixed');
+  list = computed(() => (this.isFixed() ? this.expenses.fixedExpenses() : this.expenses.variableExpenses()));
+  total = computed(() => this.list().reduce((sum, e) => sum + e.amount, 0));
+  hasShared = computed(() => this.list().some(e => this.household.isSharedExpense(e.id)));
+  myTotal = computed(() => this.list().reduce((sum, e) => sum + this.myShare(e), 0));
 
   constructor(
     public expenses: ExpenseService,
-    private alertController: AlertController,
-    private toastController: ToastController
+    public household: HouseholdService,
+    private incomeSources: IncomeSourceService,
+    private confirmDelete: ConfirmDeleteService,
+    private nav: NavController,
+    private router: Router
   ) {
     addIcons({
       addOutline,
+      airplaneOutline,
+      arrowBackOutline,
       trashOutline,
       createOutline,
-      walletOutline,
       homeOutline,
       flashOutline,
       cardOutline,
       cashOutline,
+      peopleOutline,
       restaurantOutline,
       carOutline,
       gameControllerOutline,
@@ -271,62 +233,57 @@ export class ExpensesPage implements OnInit {
     });
   }
 
-  ngOnInit(): void {
-    this.expenses.loadExpenses();
+  ionViewWillEnter(): void {
+    this.load();
+  }
+
+  /** Income and household are needed for "te toca" when the page is opened directly. */
+  private async load(): Promise<void> {
+    await Promise.all([
+      this.expenses.loadExpenses(),
+      this.incomeSources.loadIncomeSources(),
+      this.household.loadHousehold()
+    ]);
   }
 
   async handleRefresh(event: CustomEvent<RefresherEventDetail>): Promise<void> {
-    await this.expenses.loadExpenses();
+    await this.load();
     event.detail.complete();
   }
 
-  onSegmentChange(): void {
-    // Segment already updates via ngModel
+  goBack(): void {
+    this.nav.navigateBack('/dashboard');
   }
 
-  filteredExpenses = () => {
-    return this.selectedType() === 'fixed'
-      ? this.expenses.fixedExpenses()
-      : this.expenses.variableExpenses();
-  };
-
-  getCategoryIcon(category: string): string {
-    const found = EXPENSE_CATEGORIES.find(c => c.value === category);
-    return found?.icon || 'ellipsis-horizontal-outline';
+  addExpense(): void {
+    this.router.navigate(['/expenses/add'], { queryParams: { type: this.selectedType() } });
   }
 
-  getCategoryLabel(category: string): string {
-    const found = EXPENSE_CATEGORIES.find(c => c.value === category);
-    return found?.label || 'Otro';
+  editExpense(expense: Expense): void {
+    this.router.navigate(['/expenses/edit', expense.id]);
+  }
+
+  myShare(expense: Expense): number {
+    return this.household.isSharedExpense(expense.id)
+      ? this.household.calculateMyShare(expense.amount, this.incomeSources.totalIncome(), this.household.getPartnerIncome())
+      : expense.amount;
+  }
+
+  category(expense: Expense): { label: string; icon: string } {
+    return EXPENSE_CATEGORIES.find(c => c.value === expense.category) ?? { label: 'Otros', icon: 'ellipsis-horizontal-outline' };
+  }
+
+  categoryColor(expense: Expense): string {
+    return EXPENSE_CATEGORY_COLORS[expense.category] ?? EXPENSE_CATEGORY_COLORS.other;
   }
 
   async deleteExpense(expense: Expense): Promise<void> {
-    const alert = await this.alertController.create({
-      header: 'Eliminar Gasto',
-      message: `¿Estás seguro de eliminar "${expense.name}"?`,
-      buttons: [
-        {
-          text: 'Cancelar',
-          role: 'cancel'
-        },
-        {
-          text: 'Eliminar',
-          role: 'destructive',
-          handler: async () => {
-            const { error } = await this.expenses.deleteExpense(expense.id);
-
-            const toast = await this.toastController.create({
-              message: error ? 'Error al eliminar' : 'Gasto eliminado',
-              duration: 2000,
-              position: 'bottom',
-              color: error ? 'danger' : 'success'
-            });
-            await toast.present();
-          }
-        }
-      ]
+    await this.confirmDelete.ask({
+      name: expense.name,
+      detail: this.household.isSharedExpense(expense.id)
+        ? 'Es un gasto compartido: tu pareja también dejará de verlo. No se puede deshacer.'
+        : undefined,
+      action: () => this.expenses.deleteExpense(expense.id)
     });
-
-    await alert.present();
   }
 }

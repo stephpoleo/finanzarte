@@ -1,6 +1,7 @@
 import { Component, EventEmitter, Output, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { IonIcon } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import {
@@ -19,6 +20,7 @@ import {
   wifiOutline,
   carOutline,
   restaurantOutline,
+  gameControllerOutline,
   bagHandleOutline,
   medicalOutline,
   schoolOutline,
@@ -46,6 +48,7 @@ import {
   ExpenseType,
   IncomeFrequency,
   EXPENSE_CATEGORIES,
+  EXPENSE_CATEGORY_COLORS,
   ExpenseSplitMode,
   EMERGENCY_MILESTONES
 } from '../../../../models';
@@ -55,11 +58,12 @@ interface ChartSegment {
   dashArray: string;
   offset: number;
 }
+import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-presupuesto-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, RouterLink, IonIcon, CurrencyMxnPipe, AmountInputDirective],
   templateUrl: './presupuesto-tab.component.html',
   styleUrls: ['./presupuesto-tab.component.scss']
 })
@@ -123,7 +127,8 @@ export class PresupuestoTabComponent implements OnInit {
     public savingsGoals: SavingsGoalService,
     public userSettings: UserSettingsService,
     public household: HouseholdService,
-    public debts: DebtService
+    public debts: DebtService,
+    private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({
       cashOutline,
@@ -141,6 +146,7 @@ export class PresupuestoTabComponent implements OnInit {
       wifiOutline,
       carOutline,
       restaurantOutline,
+      gameControllerOutline,
       bagHandleOutline,
       medicalOutline,
       schoolOutline,
@@ -266,6 +272,15 @@ export class PresupuestoTabComponent implements OnInit {
     return total;
   }
 
+  get hasSharedExpenses(): boolean {
+    return this.sharedExpenses.length > 0 || this.partnerSharedExpenses.length > 0;
+  }
+
+  /** The total differs from the lists below it as soon as something is shared or owed. */
+  get showExpenseBreakdown(): boolean {
+    return this.hasSharedExpenses || this.debts.totalMinimumPayment() > 0;
+  }
+
   get splitModeLabel(): string {
     return this.household.splitMode() === 'proportional' ? 'Proporcional' : '50/50';
   }
@@ -387,9 +402,12 @@ export class PresupuestoTabComponent implements OnInit {
     this.editIncome = { name: '', amount: 0, frequency: 'monthly' };
   }
 
-  async deleteIncome(id: string): Promise<void> {
-    await this.incomeSources.deleteIncomeSource(id);
-    this.syncEmergencySettings();
+  async deleteIncome(income: IncomeSource): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: income.name,
+      action: () => this.incomeSources.deleteIncomeSource(income.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getFrequencyLabel(frequency: IncomeFrequency): string {
@@ -454,9 +472,15 @@ export class PresupuestoTabComponent implements OnInit {
     this.editExpense = { name: '', amount: 0, type: 'fixed', category: 'rent' };
   }
 
-  async deleteExpense(id: string): Promise<void> {
-    await this.expenses.deleteExpense(id);
-    this.syncEmergencySettings();
+  async deleteExpense(expense: Expense): Promise<void> {
+    const deleted = await this.confirmDelete.ask({
+      name: expense.name,
+      detail: this.household.isSharedExpense(expense.id)
+        ? 'Es un gasto compartido: tu pareja también dejará de verlo. No se puede deshacer.'
+        : undefined,
+      action: () => this.expenses.deleteExpense(expense.id)
+    });
+    if (deleted) this.syncEmergencySettings();
   }
 
   getCategoryIcon(category: ExpenseCategory): string {
@@ -464,22 +488,7 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   getCategoryColor(category: ExpenseCategory): string {
-    // Distinct hues per category. Cyan and amber are reserved for Fondo de
-    // Emergencia and Ahorro a Largo Plazo (heroes), so utilities and health
-    // use neighbouring but distinct hues to avoid collisions in the donut.
-    const colors: Record<ExpenseCategory, string> = {
-      rent: '#ef4444',
-      utilities: '#eab308',
-      subscriptions: '#a855f7',
-      loans: '#db2777',
-      food: '#22c55e',
-      transport: '#3b82f6',
-      entertainment: '#f97316',
-      health: '#0ea5e9',
-      education: '#6366f1',
-      other: '#64748b'
-    };
-    return colors[category] || '#64748b';
+    return EXPENSE_CATEGORY_COLORS[category] ?? EXPENSE_CATEGORY_COLORS.other;
   }
 
   getCategoryLabel(category: ExpenseCategory): string {
@@ -673,7 +682,8 @@ export class PresupuestoTabComponent implements OnInit {
   }
 
   // Sync emergency settings when income/expenses change
-  private syncEmergencySettings(): void {
+  /** Emergencia and Ahorros read these saved totals, so they follow every expense change. */
+  syncEmergencySettings(): void {
     this.userSettings.updateEmergencySettings({
       emergency_monthly_income: this.totalIncome,
       emergency_monthly_expenses: this.totalExpenses

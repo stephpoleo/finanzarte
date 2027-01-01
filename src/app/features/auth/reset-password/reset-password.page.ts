@@ -55,7 +55,7 @@ import { AuthService } from '../../../core/services/auth.service';
             } @else {
               <form [formGroup]="form" (ngSubmit)="onSubmit()">
                 <ion-item lines="none" class="input-item">
-                  <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                  <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                   <ion-input type="password" formControlName="password"
                     placeholder="Nueva contraseña (mínimo 8)" autocomplete="new-password">
                     <ion-input-password-toggle slot="end"></ion-input-password-toggle>
@@ -63,7 +63,7 @@ import { AuthService } from '../../../core/services/auth.service';
                 </ion-item>
 
                 <ion-item lines="none" class="input-item">
-                  <ion-icon name="lock-closed-outline" slot="start"></ion-icon>
+                  <ion-icon aria-hidden="true" name="lock-closed-outline" slot="start"></ion-icon>
                   <ion-input type="password" formControlName="confirmPassword"
                     placeholder="Confirmar contraseña" autocomplete="new-password">
                     <ion-input-password-toggle slot="end"></ion-input-password-toggle>
@@ -191,7 +191,7 @@ import { AuthService } from '../../../core/services/auth.service';
       }
 
       ion-input-password-toggle::part(icon) {
-        color: #4f6df5;
+        color: #4361ee;
       }
 
       .error-text {

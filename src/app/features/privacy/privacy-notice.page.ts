@@ -87,9 +87,9 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
 
         <h2>8. Cómo limitar el uso o retirar tu consentimiento</h2>
         <ul>
-          <li><strong>Medición de uso:</strong> apágala en Configuración, en Privacidad.</li>
-          <li><strong>Lo que ve tu pareja:</strong> deja de compartir en Configuración, en Salir del hogar.</li>
-          <li><strong>Tus datos financieros:</strong> la app funciona con ellos. Para retirar tu consentimiento, elimina tu cuenta en Configuración, en Privacidad.</li>
+          <li><strong>Medición de uso:</strong> apágala en Ajustes, en Privacidad.</li>
+          <li><strong>Lo que ve tu pareja:</strong> deja de compartir en Ajustes, en Salir del hogar.</li>
+          <li><strong>Tus datos financieros:</strong> la app funciona con ellos. Para retirar tu consentimiento, elimina tu cuenta en Ajustes, en Privacidad.</li>
         </ul>
         <p>También puedes escribir a <strong>{{ contact.email }}</strong> desde el correo de tu cuenta. Retirar el consentimiento no cambia lo que se hizo antes con tu permiso.</p>
 
@@ -114,8 +114,8 @@ import { PRIVACY_CONTACT, PRIVACY_DATE } from '../../data/privacy-notice';
   `,
   styles: [`
     ion-content {
-      --background: var(--ion-background-color, #ffffff);
-      color: var(--ion-text-color, #1f2937);
+      --background: #ffffff;
+      color: #1f2937;
     }
 
     article {
