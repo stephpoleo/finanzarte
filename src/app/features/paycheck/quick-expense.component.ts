@@ -59,6 +59,11 @@ export class QuickExpenseComponent {
   saving = signal(false);
   message = signal('');
 
+  /** An amount already written but not added yet */
+  hasDraft(): boolean {
+    return this.amount > 0;
+  }
+
   async add(): Promise<void> {
     if (this.saving()) return;
     const name = this.name.trim();

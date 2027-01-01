@@ -184,14 +184,14 @@ export class DashboardPage implements OnInit {
   }
 
   get emergencyAvailableSavings(): number {
-    return Math.max(0, this.incomeSources.totalIncome() - this.expenses.totalExpenses());
+    return this.paycheck.monthlyLeft();
   }
 
   // Emergency fund allocation driven by EMERGENCY_MILESTONES so all tabs agree
   // on what counts as "complete" (the final 24-month milestone).
   get emergencyRecommendedPct(): number {
     const currentSavings = this.userSettings.emergencyCurrentSavings();
-    const monthlyExpenses = this.expenses.totalExpenses() || 1;
+    const monthlyExpenses = this.paycheck.monthlyExpenses() || 1;
 
     if (currentSavings < 10000) return 100;
 

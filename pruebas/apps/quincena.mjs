@@ -66,13 +66,15 @@ try {
     for (const [nombre, monto] of [['Gimnasio', '500'], ['Renta', '8000']]) {
       await sol.pagina.locator('input[name=name]').fill(nombre);
       await sol.pagina.locator('input[name=amount]').fill(monto);
+      if (nombre === 'Renta') break; // escrito sin tocar "Agregar gasto": también debe contar
       await sol.boton('Agregar gasto').click();
       await sol.pagina.locator('li', { hasText: nombre }).waitFor();
     }
     await sol.boton('Ver cuánto me queda').click();
+    if (!(await sol.libre('$5,750.00'))) return false;
     const gastos = (await filas('select name, amount, category, pay_period from expenses where user_id = $1 order by name', [sol.id])).map((g) => Object.values(g).join(' ')).join();
     // Del 1 al 15 se vive del pago de fin de mes: 10,000 menos la mitad de 8,500
-    return (await sol.libre('$5,750.00')) && (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && gastos === 'Gimnasio 500 other both,Renta 8000 rent both'
+    return (await ingreso(sol)) === 'biweekly 12000 10000 false 5' && gastos === 'Gimnasio 500 other both,Renta 8000 rent both'
       && (await sol.ve('Es opcional')) && !(await sol.pagina.innerText()).includes('Entre ustedes');
   });
   await paso('Al volver, el número ya está ahí, también en el inicio', async () => {
@@ -94,7 +96,13 @@ try {
     const inicio = await sol.p.locator('app-presupuesto-tab').innerText();
     await sol.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
     const emergencia = await sol.p.locator('app-emergencia-tab').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Ahorros' }).click();
+    const ahorros = await sol.p.locator('app-ahorros-tab').innerText();
+    await sol.p.locator('.nav-tab', { hasText: 'Retiro' }).click();
+    const retiro = await sol.p.locator('app-retiro-tab').innerText();
     await sol.abrir('/quincena');
+    // Quien empieza en "Tu quincena" no ha tocado Presupuesto: las demás pestañas ya deben saber sus gastos
+    if (!emergencia.includes('gastos mensuales de $8,500.00') || emergencia.includes('alcanzado') || !ahorros.includes('$8,500.00') || retiro.includes('en camino a')) return false;
     return [banner, grafica, reparto].every((t) => t.includes('Te queda al mes') && t.includes('$13,500.00'))
       && emergencia.includes('de lo que te queda') && !/disponible/i.test(inicio + emergencia);
   });
@@ -342,6 +350,15 @@ try {
       && !(await filas('select 1 from shared_expenses where paid_by_partner')).length
       && (await filas('select pay_period from expenses where id = $1', [gasto('Renta').id]))[0].pay_period === 'first';
   });
+  const gastoDelInicio = async () => {
+    await ana.abrir('/dashboard');
+    return ana.p.locator('.expense-card .expense-amount').innerText();
+  };
+  await paso('En pareja, Emergencia calcula con el mismo gasto que muestra el inicio', async () => {
+    const gastos = await gastoDelInicio();
+    await ana.p.locator('.nav-tab', { hasText: 'Emergencia' }).click();
+    return /\d{3}/.test(gastos) && (await ana.p.locator('app-emergencia-tab').innerText()).includes('gastos mensuales de ' + gastos.trim());
+  });
   await paso('Si falta un dato por cargar, no muestra cuentas a medias', async () => {
     await ana.p.route('**/rest/v1/shared_expenses**', (r) => r.abort());
     await ana.abrir('/quincena');
@@ -360,7 +377,10 @@ try {
     await api(beto.token, 'DELETE', 'household_members?user_id=eq.' + beto.id);
     await ana.abrir('/quincena');
     // 30,000 menos 8,000 de renta, 500 del regalo y 800 de la deuda
-    return (await ana.libre('$20,700.00')) && !(await ana.pagina.innerText()).includes('Entre ustedes');
+    if (!(await ana.libre('$20,700.00')) || (await ana.pagina.innerText()).includes('Entre ustedes')) return false;
+    // Tampoco con 50/50: no hay con quién dividirlo
+    await pool.query(`update households set expense_split_mode = '50-50' where id = $1`, [hogar]);
+    return (await gastoDelInicio()).includes('9,300.00');
   });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {

@@ -666,6 +666,8 @@ export class HouseholdService {
    * Calculate the user's share of a shared expense based on split mode
    */
   calculateMyShare(expenseAmount: number, myIncome: number, partnerIncome: number): number {
+    // Until someone joins, or after they leave, there is nobody to split it with.
+    if (!this.partner()) return expenseAmount;
     const mode = this.splitMode();
     if (mode === '50-50') {
       return expenseAmount / 2;

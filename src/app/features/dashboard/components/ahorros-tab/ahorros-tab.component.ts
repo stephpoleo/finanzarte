@@ -32,13 +32,13 @@ import {
   homeOutline,
   medicalOutline,
   fitnessOutline,
-  sparklesOutline
+  sparklesOutline,
+  starOutline
 } from 'ionicons/icons';
 
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
 import { InvestmentService } from '../../../../core/services/investment.service';
-import { ExpenseService } from '../../../../core/services/expense.service';
-import { IncomeSourceService } from '../../../../core/services/income-source.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { FinancialRatesService } from '../../../../core/services/financial-rates.service';
 import { EmergencyAllocationService } from '../../../../core/services/emergency-allocation.service';
 import { ShortTermGoalService } from '../../../../core/services/short-term-goal.service';
@@ -118,13 +118,12 @@ export class AhorrosTabComponent implements OnInit {
   constructor(
     public userSettings: UserSettingsService,
     public investmentSvc: InvestmentService,
-    public expenses: ExpenseService,
-    public incomeSources: IncomeSourceService,
     public ratesService: FinancialRatesService,
     private allocationService: EmergencyAllocationService,
     public shortTermGoalSvc: ShortTermGoalService,
     public debts: DebtService,
-    private confirmDelete: ConfirmDeleteService
+    private confirmDelete: ConfirmDeleteService,
+    private paycheck: PaycheckService
   ) {
     addIcons({
       leafOutline,
@@ -154,7 +153,8 @@ export class AhorrosTabComponent implements OnInit {
       homeOutline,
       medicalOutline,
       fitnessOutline,
-      sparklesOutline
+      sparklesOutline,
+      starOutline
     });
 
     // Set default deadline to 6 months from now
@@ -183,8 +183,7 @@ export class AhorrosTabComponent implements OnInit {
 
   get ltCurrentSavings(): number { return this.investmentSvc.totalInvested(); }
 
-  get ltMonthlySavings(): number { return this.userSettings.longtermMonthlySavings(); }
-  set ltMonthlySavings(value: number) { this.userSettings.updateLongtermSettings({ longterm_monthly_savings: value }); }
+  get ltMonthlySavings(): number { return this.paycheck.monthlyLeft(); }
 
   get ltAnnualReturn(): number {
     const emergencySavings = this.emergencyCurrentSavings;
@@ -205,7 +204,7 @@ export class AhorrosTabComponent implements OnInit {
 
   // Available savings from Presupuesto (income - expenses)
   get availableSavings(): number {
-    return Math.max(0, this.incomeSources.totalIncome() - this.expenses.totalExpenses());
+    return this.paycheck.monthlyLeft();
   }
 
   // Savings recommended amount (after emergency allocation)
@@ -234,14 +233,12 @@ export class AhorrosTabComponent implements OnInit {
   }
 
   // Auto-calculated values
-  get ltAutoMonthlyExpenses(): number { return this.expenses.totalExpenses(); }
+  get ltAutoMonthlyExpenses(): number { return this.paycheck.monthlyExpenses(); }
   get ltAutoMonthlySavings(): number { return this.emergencyAvailableSavings; }
   get ltAutoAnnualReturn(): number { return this.ltAnnualReturn; }
 
   get emergencyAvailableSavings(): number {
-    const income = this.userSettings.emergencyMonthlyIncome();
-    const expenseTotal = this.userSettings.emergencyMonthlyExpenses();
-    return Math.max(0, income - expenseTotal);
+    return this.paycheck.monthlyLeft();
   }
 
   // Total savings for LONG-TERM only (emergency + investments, NOT short-term)
