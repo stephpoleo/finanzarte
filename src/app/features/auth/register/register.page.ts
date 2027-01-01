@@ -119,7 +119,7 @@ import { AuthService } from '../../../core/services/auth.service';
                 <ion-input
                   type="password"
                   formControlName="password"
-                  placeholder="Contraseña"
+                  placeholder="Contraseña (mínimo 8)"
                   autocomplete="new-password"
                 >
                   <ion-input-password-toggle
@@ -529,7 +529,7 @@ export class RegisterPage {
       fullName: ['', [Validators.required, Validators.minLength(2)]],
       birthDate: [defaultDate.toISOString(), [Validators.required]],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(6)]],
+      password: ['', [Validators.required, Validators.minLength(8)]],
       confirmPassword: ['', [Validators.required]],
     });
   }
