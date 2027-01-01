@@ -5,6 +5,7 @@ import { SupabaseService } from './supabase.service';
 import { AnalyticsService } from './analytics.service';
 import { environment } from '../../../environments/environment';
 import { MOCK_USER } from '../../data/mock-data';
+import { ConsentMetadata } from '../../data/privacy-notice';
 
 @Injectable({
   providedIn: 'root'
@@ -81,9 +82,9 @@ export class AuthService {
     }
   }
 
-  async signUp(email: string, password: string, fullName: string, birthDate?: string | null): Promise<{ error: AuthError | null }> {
+  async signUp(email: string, password: string, fullName: string, birthDate: string | null, consent: ConsentMetadata): Promise<{ error: AuthError | null }> {
     if ((environment as any).devMode) {
-      this.currentUser.set({ ...MOCK_USER, email, user_metadata: { full_name: fullName, birth_date: birthDate } });
+      this.currentUser.set({ ...MOCK_USER, email, user_metadata: { full_name: fullName, birth_date: birthDate, ...consent } });
       this.router.navigate(['/dashboard']);
       return { error: null };
     }
@@ -99,7 +100,8 @@ export class AuthService {
         options: {
           data: {
             full_name: fullName,
-            birth_date: birthDate
+            birth_date: birthDate,
+            ...consent
           }
         }
       });
@@ -107,7 +109,7 @@ export class AuthService {
       return { error };
     } catch (err: any) {
       // Fallback: try direct REST API
-      return this.signUpDirect(email, password, fullName, birthDate);
+      return this.signUpDirect(email, password, fullName, birthDate, consent);
     }
   }
 
@@ -157,14 +159,18 @@ export class AuthService {
     this.leaveApp();
   }
 
-  /** Reloads the app so the next person on this device finds nothing in memory. */
-  private leaveApp(): void {
-    this.currentUser.set(null);
-    this.currentSession.set(null);
-    // Without connection Supabase keeps the session stored on the device.
+  private forgetSession(): void {
     Object.keys(localStorage)
       .filter(key => /^sb-.+-auth-token/.test(key))
       .forEach(key => localStorage.removeItem(key));
+  }
+
+  /** Reloads the app so the next person on this device finds nothing in memory. */
+  leaveApp(): void {
+    this.currentUser.set(null);
+    this.currentSession.set(null);
+    // Without connection Supabase keeps the session stored on the device.
+    this.forgetSession();
     // The back button could bring back the previous page as it was.
     window.addEventListener('pageshow', event => {
       if (event.persisted) window.location.reload();
@@ -205,9 +211,47 @@ export class AuthService {
     return { error: null };
   }
 
+  /** Keeps the person's answer to the privacy notice in their account. */
+  async saveConsent(consent: Partial<ConsentMetadata>): Promise<{ error: Error | null }> {
+    if ((environment as any).devMode) {
+      this.currentUser.update(user => user && { ...user, user_metadata: { ...user.user_metadata, ...consent } });
+      return { error: null };
+    }
+
+    try {
+      const { data, error } = await this.supabase.client.auth.updateUser({ data: consent });
+      if (error) return { error };
+      this.currentUser.set(data.user);
+      return { error: null };
+    } catch (err: any) {
+      return { error: err };
+    }
+  }
+
+  /**
+   * Deletes the account and everything in it. Then call leaveApp: signing out
+   * here would reload the page before the person sees that it worked.
+   */
+  async deleteAccount(): Promise<{ error: Error | null }> {
+    if ((environment as any).devMode) return { error: null };
+
+    const userId = this.currentUser()?.id;
+    try {
+      const { error } = await this.supabase.client.rpc('delete_my_account');
+      if (error) return { error: new Error(error.message) };
+    } catch (err: any) {
+      return { error: err };
+    }
+
+    localStorage.removeItem(`finanzarte-semana-${userId}`);
+    localStorage.removeItem(`finanzarte-inicio-${userId}`);
+    this.forgetSession();
+    return { error: null };
+  }
+
   /** For an email that already exists, Supabase answers with a made-up user without identities. */
   private trackSignUp(user: User | null): void {
-    if (user?.identities?.length) this.analytics.track('registro', user.id);
+    if (user?.identities?.length) this.analytics.track('registro', user);
   }
 
   private get resetRedirectUrl(): string {
@@ -261,7 +305,7 @@ export class AuthService {
     }
   }
 
-  private async signUpDirect(email: string, password: string, fullName: string, birthDate?: string | null): Promise<{ error: AuthError | null }> {
+  private async signUpDirect(email: string, password: string, fullName: string, birthDate: string | null, consent: ConsentMetadata): Promise<{ error: AuthError | null }> {
     try {
       const response = await fetch(`${environment.supabase.url}/auth/v1/signup`, {
         method: 'POST',
@@ -272,7 +316,7 @@ export class AuthService {
         body: JSON.stringify({
           email,
           password,
-          data: { full_name: fullName, birth_date: birthDate },
+          data: { full_name: fullName, birth_date: birthDate, ...consent },
         }),
       });
 

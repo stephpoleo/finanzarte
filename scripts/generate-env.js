@@ -17,6 +17,13 @@ const envContent = `export const environment = {
 };
 `;
 
+// El aviso de privacidad no puede publicarse con datos por completar.
+const aviso = fs.readFileSync(path.join(__dirname, '..', 'src', 'app', 'data', 'privacy-notice.ts'), 'utf8');
+if (process.env.VERCEL_ENV === 'production' && aviso.includes('[PENDIENTE')) {
+  console.error('Faltan datos del aviso de privacidad en src/app/data/privacy-notice.ts. No se publica.');
+  process.exit(1);
+}
+
 const envDir = path.join(__dirname, '..', 'src', 'environments');
 
 // Generate both files so the build works regardless of fileReplacements

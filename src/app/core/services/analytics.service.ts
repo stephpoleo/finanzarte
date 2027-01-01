@@ -1,6 +1,7 @@
 import { Injectable } from '@angular/core';
 import { User } from '@supabase/supabase-js';
 import { environment } from '../../../environments/environment';
+import { allowsMeasuring } from '../../data/privacy-notice';
 
 /** Everything the app measures. Adding one requires updating the privacy notice. */
 export type AnalyticsEvent =
@@ -19,10 +20,12 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
  *
  * It calls the API directly instead of loading the PostHog SDK, which would add
  * the page address, device and referrer to every event. The signature is narrow
- * on purpose: an event carries the account id and, for the weekly return, a week
- * number. Never add amounts, names, emails or expense names.
+ * on purpose: an event carries the account id, the household id if there is one
+ * and, for the weekly return, a week number. Never add amounts, names, emails or
+ * expense names.
  *
- * Without a key (local copies, previews) it sends nothing.
+ * It sends nothing without a key (local copies, previews) or without the
+ * person's permission, which they can withdraw in Settings.
  */
 @Injectable({
   providedIn: 'root'
@@ -33,14 +36,14 @@ export class AnalyticsService {
   /** Return already counted, or on its way, while the app stays open. */
   private lastReturn = '';
 
-  track(event: AnalyticsEvent, userId: string): void {
+  track(event: AnalyticsEvent, user: User | null, householdId?: string): void {
     // Not awaited: measuring must never delay or break what the user is doing.
-    void this.send(event, userId);
+    void this.send(event, user, householdId);
   }
 
   /** Counts, once per week, that the user came back a week or more after signing up. */
-  trackReturn(user: User): void {
-    if (!this.enabled) return;
+  trackReturn(user: User, householdId?: string): void {
+    if (!this.enabled || !allowsMeasuring(user)) return;
 
     const week = Math.floor((Date.now() - Date.parse(user.created_at)) / WEEK_MS);
     if (!(week >= 1)) return;
@@ -56,14 +59,14 @@ export class AnalyticsService {
 
     this.lastReturn = mark;
     // Remembered only once it arrives: opening the app offline must not lose the week.
-    void this.send('regreso_semanal', user.id, week).then(sent => {
+    void this.send('regreso_semanal', user, householdId, week).then(sent => {
       if (sent) localStorage.setItem(storageKey, String(week));
       else this.lastReturn = '';
     });
   }
 
-  private send(event: AnalyticsEvent, userId: string, week?: number): Promise<boolean> {
-    if (!this.enabled) return Promise.resolve(false);
+  private send(event: AnalyticsEvent, user: User | null, householdId?: string, week?: number): Promise<boolean> {
+    if (!this.enabled || !user || !allowsMeasuring(user)) return Promise.resolve(false);
 
     return fetch('https://us.i.posthog.com/i/v0/e/', {
       method: 'POST',
@@ -74,11 +77,12 @@ export class AnalyticsService {
       body: JSON.stringify({
         api_key: this.key,
         event,
-        distinct_id: userId,
+        distinct_id: user.id,
         properties: {
           // No person profile and no location derived from the IP address.
           $process_person_profile: false,
           $geoip_disable: true,
+          ...(householdId ? { hogar: householdId } : {}),
           ...(week === undefined ? {} : { semana: week })
         }
       })

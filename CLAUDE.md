@@ -34,7 +34,9 @@ GitHub Actions corre lo mismo en cada push (`.github/workflows/pruebas.yml`).
 - `src/app/core/services/`: datos y cálculos. Hogar y gastos compartidos: `household.service.ts`. Impuestos: `tax-calculation.service.ts`.
 - `src/app/core/services/paycheck.service.ts` y `features/paycheck/`: "Puedes gastar" hasta el próximo pago (semana, quincena o mes), saldo mensual con la pareja y las tres preguntas de quien empieza. No pide datos en cada pago.
 - `features/paycheck/payslip.ts` y `payslip-reader.ts`: leen recibos de nómina (XML del SAT o PDF con texto) en el teléfono; el archivo no se envía ni se guarda. pdf.js se descarga de `assets/pdfjs/` solo al subir un PDF. Prueba solo con recibos inventados.
-- `src/app/core/services/analytics.service.ts`: lo único que se mide (PostHog), 7 eventos. Sin `POSTHOG_KEY` no envía nada.
+- `src/app/core/services/analytics.service.ts`: lo único que se mide (PostHog), 7 eventos. Sin `POSTHOG_KEY` o sin permiso de la persona no envía nada.
+- `src/app/data/privacy-notice.ts`: responsable y versión del aviso de privacidad. Con datos en `[PENDIENTE…]`, producción no compila. Cambiar `PRIVACY_VERSION` pide a todos aceptar de nuevo.
+- `src/app/features/privacy/`: aviso, casillas de permiso y pantalla para cuentas que aún no aceptan.
 - `supabase/schema.sql` y `supabase/migrations/`: la base. Se aplican a mano en Supabase.
 - `pruebas/apps/finanzarte.mjs`: el recorrido. `pruebas/apps/accesibilidad.mjs`: accesibilidad, tamaño de botones y textos encimados o cortados por pantalla, también con letra grande a 320 px. `pruebas/scripts/`: el laboratorio, que imita solo una parte de Supabase.
 

@@ -88,6 +88,7 @@ try {
     await abrir('/auth/register');
     for (const [c, v] of [['fullName', 'Sol Prueba'], ['email', 'sol@prueba.test'], ['password', clave], ['confirmPassword', clave]])
       await p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+    await p.locator('ion-checkbox.consent-required').click({ position: { x: 12, y: 20 } });
     await p.locator('ion-button.submit-button').click();
     await hasta(() => p.evaluate(() => Object.keys(localStorage).some((k) => k.includes('auth-token'))));
     await abrir('/quincena');

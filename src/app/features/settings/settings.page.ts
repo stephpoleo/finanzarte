@@ -1,6 +1,7 @@
 import { Component, OnInit, signal } from '@angular/core';
 
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import {
   IonContent,
   IonHeader,
@@ -11,6 +12,7 @@ import {
   IonIcon,
   IonInput,
   IonButton,
+  IonToggle,
   AlertController,
   NavController,
   ToastController
@@ -27,13 +29,16 @@ import {
   addOutline,
   checkmarkOutline,
   closeOutline,
-  exitOutline
+  exitOutline,
+  documentTextOutline
 } from 'ionicons/icons';
 import { AuthService } from '../../core/services/auth.service';
 import { ProfileService } from '../../core/services/profile.service';
 import { ExpenseService } from '../../core/services/expense.service';
 import { SavingsGoalService } from '../../core/services/savings-goal.service';
 import { HouseholdService } from '../../core/services/household.service';
+import { AccountDeletionService } from '../../core/services/account-deletion.service';
+import { allowsMeasuring, measuringConsent } from '../../data/privacy-notice';
 import { ExpenseSplitMode } from '../../models/household.model';
 
 @Component({
@@ -49,7 +54,9 @@ import { ExpenseSplitMode } from '../../models/household.model';
     IonLabel,
     IonIcon,
     IonInput,
-    IonButton
+    IonButton,
+    IonToggle,
+    RouterLink
   ],
   template: `
     <ion-header class="ion-no-border">
@@ -241,6 +248,26 @@ import { ExpenseSplitMode } from '../../models/household.model';
           </button>
       </section>
 
+      <!-- Privacy Section -->
+      <section class="page-card">
+          <div class="card-head">
+            <span class="card-icon"><ion-icon aria-hidden="true" name="document-text-outline"></ion-icon></span>
+            <h2>Privacidad</h2>
+          </div>
+
+          <ion-toggle class="measuring-toggle" justify="space-between"
+            [checked]="measuring()" [disabled]="isSavingMeasuring()"
+            (ionChange)="updateMeasuring($event.detail.checked)">
+            Ayudar a mejorar la app
+          </ion-toggle>
+          <p class="privacy-hint">
+            Mide acciones como crear un hogar o compartir un gasto. Nunca envía montos, nombres ni correos.
+          </p>
+
+          <a class="row-action wide" routerLink="/privacidad">Aviso de privacidad</a>
+          <button type="button" class="row-action wide danger delete-account" (click)="deletion.confirm()">Eliminar mi cuenta</button>
+      </section>
+
       <!-- App Info -->
       <div class="app-info">
         <p>Finanzarte v1.0.0</p>
@@ -263,10 +290,28 @@ import { ExpenseSplitMode } from '../../models/household.model';
       text-transform: none;
     }
 
+    .measuring-toggle {
+      width: 100%;
+      min-height: 44px;
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+
+    .measuring-toggle::part(label) {
+      white-space: normal;
+    }
+
+    .privacy-hint {
+      margin: 0;
+      color: var(--text-muted);
+      font-size: 0.875rem;
+    }
+
     .wide {
       width: 100%;
       margin-top: 12px;
       font-size: 0.9375rem;
+      text-decoration: none;
     }
 
     ion-item {
@@ -440,6 +485,8 @@ export class SettingsPage implements OnInit {
   inviteEmail = '';
   isSaving = signal(false);
   isSwitching = signal(false);
+  measuring = signal(false);
+  isSavingMeasuring = signal(false);
 
   constructor(
     public auth: AuthService,
@@ -449,9 +496,11 @@ export class SettingsPage implements OnInit {
     public household: HouseholdService,
     private nav: NavController,
     private alertController: AlertController,
-    private toastController: ToastController
+    private toastController: ToastController,
+    public deletion: AccountDeletionService
   ) {
-    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, arrowBackOutline, homeOutline, peopleOutline, addOutline, checkmarkOutline, closeOutline, exitOutline });
+    addIcons({ personOutline, mailOutline, logOutOutline, shieldOutline, arrowBackOutline, homeOutline, peopleOutline, addOutline, checkmarkOutline, closeOutline, exitOutline, documentTextOutline });
+    this.measuring.set(allowsMeasuring(this.auth.user()));
   }
 
   async ngOnInit(): Promise<void> {
@@ -471,6 +520,25 @@ export class SettingsPage implements OnInit {
     if (profileData?.full_name) {
       this.fullName = profileData.full_name;
     }
+  }
+
+  async updateMeasuring(allowed: boolean): Promise<void> {
+    if (allowed === this.measuring()) return;
+
+    this.measuring.set(allowed);
+    this.isSavingMeasuring.set(true);
+    const { error } = await this.auth.saveConsent(measuringConsent(allowed));
+    this.isSavingMeasuring.set(false);
+    if (error) this.measuring.set(!allowed);
+
+    const toast = await this.toastController.create({
+      message: error
+        ? 'No se pudo guardar. Intenta de nuevo.'
+        : allowed ? 'Gracias por ayudar a mejorar la app' : 'Ya no medimos tu uso',
+      duration: 2500,
+      color: error ? 'danger' : 'success'
+    });
+    await toast.present();
   }
 
   async updateProfile(): Promise<void> {

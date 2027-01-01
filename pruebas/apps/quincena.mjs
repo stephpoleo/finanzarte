@@ -36,6 +36,7 @@ async function persona(nombre, correo) {
       await yo.abrir('/auth/register');
       for (const [c, v] of [['fullName', nombre], ['email', correo], ['password', clave], ['confirmPassword', clave]])
         await p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+      await p.locator('ion-checkbox.consent-required').click({ position: { x: 12, y: 20 } });
       await p.locator('ion-button.submit-button').click();
       const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
       yo.token = s?.access_token; yo.id = s?.user?.id;

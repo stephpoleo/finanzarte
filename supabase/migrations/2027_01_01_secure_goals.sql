@@ -151,7 +151,7 @@ SELECT * FROM (
     AND prorettype <> 'trigger'::regtype
     AND has_function_privilege('authenticated', p.oid, 'EXECUTE')
     AND proname NOT IN ('get_user_household_id', 'can_claim_household', 'owns_expense',
-      'get_household_income_summary', 'accept_household_invitation')
+      'get_household_income_summary', 'accept_household_invitation', 'delete_my_account')
   UNION ALL
   SELECT 6, 'Buscar cuentas por correo',
     CASE WHEN EXISTS (

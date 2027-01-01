@@ -324,7 +324,7 @@ export class HouseholdService {
       return { error: new Error(mError.message) };
     }
 
-    this.analytics.track('hogar_creado', access.userId);
+    this.analytics.track('hogar_creado', this.auth.user(), household.id);
 
     await this.loadHousehold();
     return { error: null };
@@ -366,13 +366,13 @@ export class HouseholdService {
         if (reopenError || !reopened?.length) {
           return { error: new Error('Ya existe una invitación para este correo') };
         }
-        this.analytics.track('invitacion_enviada', access.userId);
+        this.analytics.track('invitacion_enviada', this.auth.user(), household.id);
         return { error: null };
       }
       return { error: new Error(error.message) };
     }
 
-    this.analytics.track('invitacion_enviada', access.userId);
+    this.analytics.track('invitacion_enviada', this.auth.user(), household.id);
 
     return { error: null };
   }
@@ -427,9 +427,8 @@ export class HouseholdService {
       return { error: new Error(error.message) };
     }
 
-    this.analytics.track('invitacion_aceptada', access.userId);
-
     await this.loadHousehold();
+    this.analytics.track('invitacion_aceptada', this.auth.user(), this.householdData()?.id);
     this.invitationsData.update(invs => invs.filter(i => i.id !== invitationId));
     return { error: null };
   }
@@ -627,7 +626,7 @@ export class HouseholdService {
           newSet.add(expenseId);
           return newSet;
         });
-        this.analytics.track('gasto_compartido', access.userId);
+        this.analytics.track('gasto_compartido', this.auth.user(), household.id);
       }
       return { error: error ? new Error(error.message) : null };
     }

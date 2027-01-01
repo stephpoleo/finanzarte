@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, publicGuard } from './core/guards/auth.guard';
+import { acceptNoticeGuard, authGuard, publicGuard } from './core/guards/auth.guard';
 
 export const routes: Routes = [
   {
@@ -11,6 +11,16 @@ export const routes: Routes = [
     // Outside publicGuard: the recovery link signs the user in.
     path: 'auth/reset-password',
     loadComponent: () => import('./features/auth/reset-password/reset-password.page').then(m => m.ResetPasswordPage)
+  },
+  {
+    // Open to everyone: it is read before signing up and after signing in.
+    path: 'privacidad',
+    loadComponent: () => import('./features/privacy/privacy-notice.page').then(m => m.PrivacyNoticePage)
+  },
+  {
+    path: 'aceptar-aviso',
+    canActivate: [acceptNoticeGuard],
+    loadComponent: () => import('./features/privacy/accept-notice.page').then(m => m.AcceptNoticePage)
   },
   {
     path: 'auth',

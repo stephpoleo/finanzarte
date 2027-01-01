@@ -32,6 +32,7 @@ async function registrar(p, nombre, correo) {
   await abrir(p, '/auth/register');
   for (const [c, v] of [['fullName', nombre], ['email', correo], ['password', clave], ['confirmPassword', clave]])
     await p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+  await p.locator('ion-checkbox.consent-required').click({ position: { x: 12, y: 20 } });
   await p.locator('ion-button.submit-button').click();
   return hasta(async () => (await pool.query('select id from auth.users where email = $1', [correo])).rows[0]?.id);
 }
@@ -49,7 +50,10 @@ const medir = (p) => p.evaluate(([minimo, separacion]) => {
     .map((e) => `"${nombre(e)}" ${Math.round(caja(e).width)}×${Math.round(caja(e).height)}`);
   const juntos = visibles('.row-action.danger').flatMap((borrar) => {
     const editar = borrar.previousElementSibling;
-    return editar && caja(borrar).left - caja(editar).right < separacion ? [`"${nombre(editar)}" y "${nombre(borrar)}"`] : [];
+    if (!editar) return [];
+    // Lado a lado o uno debajo del otro: cuenta la separación en el eje en que están.
+    const a = caja(editar), b = caja(borrar);
+    return Math.max(b.left - a.right, b.top - a.bottom) < separacion ? [`"${nombre(editar)}" y "${nombre(borrar)}"`] : [];
   });
   // Una tarjeta puede recortar lo que se sale, y entonces la página no se ve más ancha.
   const fuera = visibles('p, h1, h2, h3, span, strong, a, button, ion-button').filter((e) => caja(e).right > innerWidth + 1).map((e) => `"${nombre(e)}"`);
@@ -217,7 +221,7 @@ try {
   await revisar(nueva, 'Inicio con dos montos');
   await nueva.close();
 
-  for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
+  for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register'], ['Aviso de privacidad', '/privacidad']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
   await publico.close();
 
   await abrir(p, '/dashboard');
@@ -260,6 +264,26 @@ try {
     if (ruta === '/salary') await p.locator('ion-input input').fill('25000'); // aparece el desglose
     await revisar(p, pantalla);
   }
+  await p.getByText('Eliminar mi cuenta').click();
+  await p.locator('ion-alert').waitFor();
+  await revisar(p, 'Eliminar cuenta');
+  // Una cuenta anterior al aviso: la sesión guardada todavía no tiene la aceptación.
+  const olvidarAviso = () => p.evaluate(() => {
+    const k = Object.keys(localStorage).find((x) => x.includes('auth-token'));
+    const sesion = JSON.parse(localStorage[k]);
+    delete sesion.user.user_metadata.aviso_version;
+    localStorage[k] = JSON.stringify(sesion);
+  });
+  const conAviso = await p.evaluate(() => JSON.stringify({ ...localStorage }));
+  await olvidarAviso();
+  await abrir(p, '/aceptar-aviso');
+  await revisar(p, 'Aceptar el aviso');
+  await p.emulateMedia({ colorScheme: 'dark' });
+  await revisar(p, 'Aceptar el aviso en modo oscuro');
+  await p.evaluate((s) => Object.assign(localStorage, JSON.parse(s)), conAviso);
+  await abrir(p, '/privacidad');
+  await revisar(p, 'Aviso de privacidad en modo oscuro');
+  await p.emulateMedia({ colorScheme: 'light' });
   const abrirQuincena = async () => {
     await abrir(p, '/quincena');
     await p.getByLabel('Cambiar lo que cobras').click();

@@ -3,6 +3,7 @@
  * All mock data is defined here for easy maintenance and consistency
  */
 
+import { PRIVACY_VERSION } from './privacy-notice';
 import { User } from '@supabase/supabase-js';
 import {
   UserProfile,
@@ -30,7 +31,7 @@ export const MOCK_USER: User = {
   id: MOCK_USER_ID,
   email: 'dev@finanzarte.com',
   app_metadata: {},
-  user_metadata: { full_name: 'Usuario de Prueba' },
+  user_metadata: { full_name: 'Usuario de Prueba', aviso_version: PRIVACY_VERSION },
   aud: 'authenticated',
   created_at: mockNow
 };
