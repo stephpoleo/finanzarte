@@ -2,6 +2,7 @@ import { Component, effect, inject } from '@angular/core';
 import { IonApp, IonRouterOutlet } from '@ionic/angular/standalone';
 import { AnalyticsService } from './core/services/analytics.service';
 import { AuthService } from './core/services/auth.service';
+import { HouseholdService } from './core/services/household.service';
 
 @Component({
   selector: 'app-root',
@@ -11,6 +12,7 @@ import { AuthService } from './core/services/auth.service';
 export class AppComponent {
   private analytics = inject(AnalyticsService);
   private auth = inject(AuthService);
+  private household = inject(HouseholdService);
 
   constructor() {
     effect(() => this.trackReturn());
@@ -22,6 +24,9 @@ export class AppComponent {
 
   private trackReturn(): void {
     const user = this.auth.user();
-    if (user) this.analytics.trackReturn(user);
+    // Waits for the household, so the return counts for the couple too.
+    if (user && this.household.loadStatus() === 'ready') {
+      this.analytics.trackReturn(user, this.household.household()?.id);
+    }
   }
 }

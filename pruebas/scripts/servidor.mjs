@@ -127,7 +127,10 @@ export function iniciar(pool, W, puerto) {
             }
             if (a === 'user') {
               const c = claims(r);
+              if (r.method === 'PUT' && J.data)
+                await pool.query('update auth.users set raw_user_meta_data = raw_user_meta_data || $2 where id=$1', [c && c.sub, J.data]);
               const d = await pool.query('select * from auth.users where id=$1', [c && c.sub]);
+              if (!d.rows[0]) return send(403, { error_code: 'user_not_found', msg: 'User not found' });
               return send(200, user(d.rows[0]));
             }
             return send(204);

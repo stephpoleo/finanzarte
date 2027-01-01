@@ -37,10 +37,13 @@ async function persona(nombre, correo) {
     abrir: async (ruta) => { await p.goto(URL_APP + ruta); await p.waitForLoadState('networkidle'); await p.waitForTimeout(500); },
     ir: async (ruta) => { await p.evaluate((r) => { history.pushState({}, '', r); dispatchEvent(new PopStateEvent('popstate')); }, ruta); await p.waitForTimeout(900); },
     foto: (n) => p.screenshot({ path: path.join(FOTOS, n + '.png') }),
-    async registrar() {
+    marcar: (clase) => p.locator('ion-checkbox.' + clase).last().click({ position: { x: 12, y: 20 } }),
+    async registrar({ medir = true } = {}) {
       await yo.abrir('/auth/register');
       for (const [c, v] of [['fullName', nombre], ['email', correo], ['password', CLAVE], ['confirmPassword', CLAVE]])
         await p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+      await yo.marcar('consent-required');
+      if (medir) await yo.marcar('consent-measuring');
       await p.locator('ion-button.submit-button').click();
       const s = await hasta(() => p.evaluate(() => { for (const k in localStorage) if (k.includes('auth-token')) return JSON.parse(localStorage[k]); }));
       yo.token = s?.access_token; yo.id = s?.user?.id;
@@ -77,6 +80,34 @@ try {
   const ana = await persona('Ana Prueba', 'ana@prueba.test');
   const beto = await persona('Beto Prueba', 'beto@prueba.test');
   const extra = await persona('Extra Prueba', 'extra@prueba.test');
+
+  await paso('Registro: sin aceptar el aviso no se puede crear la cuenta, y nada viene marcado', async () => {
+    await ana.abrir('/auth/register');
+    const marcadas = await ana.p.locator('ion-checkbox').evaluateAll((l) => l.map((c) => c.checked));
+    for (const [c, v] of [['fullName', 'Ana'], ['email', 'ana@prueba.test'], ['password', CLAVE], ['confirmPassword', CLAVE]])
+      await ana.p.locator(`ion-input[formcontrolname="${c}"] input`).first().fill(v);
+    const boton = ana.p.locator('ion-button.submit-button');
+    const apagado = () => boton.evaluate((b) => b.disabled);
+    await ana.foto('0-registro');
+    const antes = await apagado();
+    await ana.marcar('consent-measuring');
+    const soloMedir = await apagado();
+    await ana.marcar('consent-required');
+    return marcadas.join() === 'false,false' && antes && soloMedir && hasta(async () => !(await apagado()));
+  });
+  await paso('Registro: leer el aviso y volver no borra lo escrito', async () => {
+    await ana.p.locator('app-consent-fields a').click();
+    if (!(await ana.ve('Aviso de privacidad integral'))) return false;
+    await ana.foto('0-aviso');
+    await ana.p.locator('app-privacy-notice ion-back-button').click();
+    await ana.p.waitForURL((u) => u.pathname === '/auth/register');
+    return (await ana.p.locator('ion-input[formcontrolname="email"] input').first().inputValue()) === 'ana@prueba.test'
+      && ana.p.locator('ion-checkbox.consent-required').evaluate((c) => c.checked);
+  });
+  await paso('Aviso: se abre por dirección directa sin iniciar sesión', async () => {
+    await ana.abrir('/privacidad');
+    return ana.ve('Secretaría Anticorrupción y Buen Gobierno');
+  });
 
   await paso('Tres personas se registran y entran', async () => (await ana.registrar()) && (await beto.registrar()) && (await extra.registrar()));
 
@@ -240,13 +271,124 @@ try {
     return e.length === 1 && e[0].event === 'regreso_semanal' && e[0].properties.semana === 2;
   });
   anotar('Medición: solo viajan los campos permitidos', todos.length && todos.every(({ cuerpo, url }) => {
-    const c = JSON.parse(cuerpo), { semana, ...resto } = c.properties;
+    const c = JSON.parse(cuerpo), { semana, hogar, ...resto } = c.properties;
     return url === 'https://us.i.posthog.com/i/v0/e/'
       && Object.keys(c).sort().join() === 'api_key,distinct_id,event,properties'
       && [ana.id, beto.id, extra.id].includes(c.distinct_id)
       && JSON.stringify(resto) === '{"$process_person_profile":false,"$geoip_disable":true}'
+      && (/hogar|invitacion|compartido/.test(c.event) ? hogar === hogarId : hogar === undefined)
       && (c.event === 'regreso_semanal' ? Number.isInteger(semana) : semana === undefined);
   }), todos.map((m) => m.cuerpo).join(' '));
+
+  // ---------- Permisos y cuenta ----------
+  const meta = async (yo) => (await pool.query('select raw_user_meta_data m from auth.users where id = $1', [yo.id])).rows[0]?.m;
+  const vieja = await persona('Vieja Prueba', 'vieja@prueba.test');
+  await paso('Una cuenta anterior al aviso debe aceptarlo antes de seguir, y vuelve a donde iba', async () => {
+    if (!(await vieja.registrar({ medir: false }))) return false;
+    await pool.query(`update auth.users set raw_user_meta_data = '{"full_name":"Vieja Prueba"}' where id = $1`, [vieja.id]);
+    await vieja.p.evaluate(() => localStorage.clear());
+    await vieja.abrir('/auth/login');
+    await vieja.p.locator('ion-input[type="email"] input').fill(vieja.correo);
+    await vieja.p.locator('ion-input[type="password"] input').fill(CLAVE);
+    await vieja.p.locator('ion-button.submit-button, ion-button[type="submit"]').first().click();
+    if (!(await vieja.ve('Tu privacidad en Finanzarte'))) return false;
+    await vieja.abrir('/savings');
+    await vieja.foto('6-aceptar-aviso');
+    if (new URL(vieja.p.url()).pathname !== '/aceptar-aviso') return false;
+    await vieja.marcar('consent-required');
+    await vieja.p.locator('ion-button.continue-button').click();
+    await vieja.p.waitForURL((u) => u.pathname === '/savings');
+    const m = await meta(vieja);
+    await vieja.abrir('/expenses');
+    return m.full_name === 'Vieja Prueba' && m.aviso_version && m.aviso_aceptado_en && m.medicion === false
+      && new URL(vieja.p.url()).pathname === '/expenses';
+  });
+  const medidos = (yo) => todos.filter((m) => m.quien === yo.nombre).length;
+  const interruptor = async (yo, enciende) => {
+    await yo.abrir('/settings');
+    const t = yo.p.locator('ion-toggle.measuring-toggle');
+    if ((await t.evaluate((x) => x.checked)) === enciende) return false;
+    await t.click();
+    return hasta(async () => (await meta(yo)).medicion === enciende);
+  };
+  await paso('Medición: quien no la acepta no envía nada', async () => (await vieja.gasto('Café', 40, false)) && !medidos(vieja));
+  await paso('Medición: al apagarla en Configuración deja de enviar, también al recargar, y se puede volver a encender', async () => {
+    const antes = medidos(beto);
+    if (!(await interruptor(beto, false))) return false;
+    await beto.foto('7-privacidad-en-ajustes');
+    await beto.abrir('/settings');
+    await beto.p.locator('ion-button', { hasText: 'Crear hogar' }).click();
+    await beto.p.locator('ion-alert input').fill('Casa de Beto');
+    await beto.p.locator('ion-alert button').last().click();
+    if (!(await beto.ve('Casa de Beto')) || medidos(beto) !== antes) return false;
+    return interruptor(beto, true);
+  });
+  await paso('Medición: el regreso lleva el código del hogar', async () => {
+    const antes = todos.length;
+    await beto.p.goto('about:blank');
+    await beto.p.clock.setFixedTime(Date.now() + 8 * 864e5);
+    await beto.abrir('/dashboard');
+    await hasta(async () => todos.length > antes);
+    const suyo = (await api(beto.token, 'GET', 'household_members?select=*')).datos[0].household_id;
+    const e = JSON.parse(todos[antes]?.cuerpo || '{}');
+    return todos.length === antes + 1 && e.event === 'regreso_semanal' && e.properties.hogar === suyo;
+  });
+
+  // Vieja entra al hogar de Beto, con un gasto y una meta compartidos, y luego elimina su cuenta.
+  await paso('Eliminar cuenta: borra todo lo suyo y no toca lo de su pareja', async () => {
+    const hogar = (await api(beto.token, 'GET', 'household_members?select=*')).datos[0].household_id;
+    await pool.query("insert into household_members (household_id, user_id, role) values ($1, $2, 'member')", [hogar, vieja.id]);
+    await pool.query("insert into household_invitations (household_id, invited_by, invited_email) values ($1, $2, 'vieja@prueba.test')", [hogar, beto.id]);
+    const gasto = (await pool.query('select id from expenses where user_id = $1', [vieja.id])).rows[0].id;
+    await pool.query('insert into shared_expenses (household_id, expense_id, user_id) values ($1, $2, $3)', [hogar, gasto, vieja.id]);
+    const metaDe = async (yo) => (await pool.query("insert into savings_goals (user_id, name, target_amount, household_id) values ($1, 'Viaje', 1000, $2) returning id", [yo.id, hogar])).rows[0].id;
+    const suya = await metaDe(vieja), deBeto = await metaDe(beto);
+    for (const g of [suya, deBeto]) await pool.query('insert into savings_deposits (goal_id, user_id, amount) values ($1, $2, 10)', [g, beto.id]);
+    await pool.query('insert into savings_deposits (goal_id, user_id, amount) values ($1, $2, 5)', [deBeto, vieja.id]);
+    await api(vieja.token, 'POST', 'income_sources', { user_id: vieja.id, name: 'Sueldo', amount: 1, frequency: 'monthly' });
+    const resto = async () => (await pool.query(`select (select count(*)::int from auth.users) u, (select count(*)::int from expenses where user_id <> $1) g,
+      (select count(*)::int from income_sources where user_id <> $1) i`, [vieja.id])).rows[0];
+    const antes = await resto();
+
+    await vieja.abrir('/settings');
+    await vieja.p.locator('ion-button.delete-account').click();
+    await vieja.p.locator('ion-alert input').fill('no');
+    await vieja.p.locator('ion-alert button', { hasText: 'Eliminar' }).last().click();
+    await vieja.p.waitForTimeout(400);
+    if (!(await meta(vieja))) throw new Error('se borró sin escribir la palabra');
+    await vieja.foto('8-eliminar-cuenta');
+    await vieja.p.locator('ion-alert input').fill('eliminar');
+    await vieja.p.locator('ion-alert button', { hasText: 'Eliminar' }).last().click();
+    if (!(await vieja.ve('Tu cuenta se eliminó'))) throw new Error('no avisó: ' + (await vieja.p.locator('ion-alert').allInnerTexts()).join(' / '));
+    await vieja.p.locator('ion-alert button', { hasText: 'Entendido' }).click();
+    await vieja.p.waitForURL((u) => u.pathname === '/auth/login');
+
+    // Busca su id y su correo en todas las columnas de todas las tablas.
+    const { rows: tablas } = await pool.query("select relname t from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'");
+    for (const { t } of tablas) {
+      const { rows } = await pool.query(`select count(*)::int n from public."${t}" x where x::text ilike any($1)`, [[`%${vieja.id}%`, `%${vieja.correo}%`]]);
+      if (rows[0].n) throw new Error(`quedaron datos en ${t}`);
+    }
+    const despues = await resto();
+    const metas = (await pool.query('select id, household_id h, current_amount m from savings_goals')).rows;
+    const quedan = (await api(beto.token, 'GET', 'household_members?select=*')).datos.length;
+    if (despues.u !== antes.u - 1 || despues.g !== antes.g || despues.i !== antes.i || quedan !== 1
+      || metas.length !== 1 || metas[0].id !== deBeto || metas[0].h !== hogar || metas[0].m !== 10)
+      throw new Error(JSON.stringify({ antes, despues, quedan, metas, deBeto, hogar }));
+    return true;
+  });
+  await paso('Eliminar cuenta: sin sesión no se puede', async () => {
+    const r = await fetch(`${URL_APP}/sb/rest/v1/rpc/delete_my_account`, { method: 'POST', body: '{}' });
+    return !r.ok;
+  });
+  await paso('Eliminar cuenta: si el servidor falla, avisa y no borra', async () => {
+    await extra.p.route('**/rpc/delete_my_account', (r) => r.abort());
+    await extra.abrir('/settings');
+    await extra.p.locator('ion-button.delete-account').click();
+    await extra.p.locator('ion-alert input').fill('ELIMINAR');
+    await extra.p.locator('ion-alert button', { hasText: 'Eliminar' }).last().click();
+    return (await extra.ve('No pudimos eliminar tu cuenta')) && !!(await meta(extra));
+  });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
   await navegador.close();

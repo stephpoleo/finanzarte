@@ -2,6 +2,7 @@ import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
 import { AnalyticsService } from './analytics.service';
+import { AuthService } from './auth.service';
 import { Expense, ExpenseType, ExpenseCategory } from '../../models';
 import { MOCK_EXPENSES } from '../../data/mock-data';
 
@@ -36,7 +37,8 @@ export class ExpenseService {
   constructor(
     private supabase: SupabaseService,
     private env: EnvironmentService,
-    private analytics: AnalyticsService
+    private analytics: AnalyticsService,
+    private auth: AuthService
   ) {
     if (this.env.isDevMode) {
       this.expensesData.set([...MOCK_EXPENSES]);
@@ -129,7 +131,7 @@ export class ExpenseService {
       .eq('user_id', userId)
       .limit(2);
 
-    if (data?.length === 1) this.analytics.track('primer_gasto', userId);
+    if (data?.length === 1) this.analytics.track('primer_gasto', this.auth.user());
   }
 
   async updateExpense(

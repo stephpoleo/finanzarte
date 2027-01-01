@@ -31,6 +31,8 @@ import {
   arrowBack,
 } from 'ionicons/icons';
 import { AuthService } from '../../../core/services/auth.service';
+import { acceptedNotice } from '../../../data/privacy-notice';
+import { ConsentFieldsComponent } from '../../privacy/consent-fields.component';
 
 @Component({
   selector: 'app-register',
@@ -49,7 +51,8 @@ import { AuthService } from '../../../core/services/auth.service';
     IonDatetime,
     IonDatetimeButton,
     IonModal,
-    IonLabel
+    IonLabel,
+    ConsentFieldsComponent
 ],
   template: `
     <ion-content [fullscreen]="true" [scrollY]="true">
@@ -142,6 +145,8 @@ import { AuthService } from '../../../core/services/auth.service';
                 </ion-input>
               </ion-item>
 
+              <app-consent-fields [(accepted)]="accepted" [(measuring)]="measuring"></app-consent-fields>
+
               @if (errorMessage()) {
                 <ion-text color="danger" class="error-text">
                   <p>{{ errorMessage() }}</p>
@@ -157,7 +162,7 @@ import { AuthService } from '../../../core/services/auth.service';
               <ion-button
                 type="submit"
                 expand="block"
-                [disabled]="!registerForm.valid || isLoading()"
+                [disabled]="!registerForm.valid || !accepted() || isLoading()"
                 class="submit-button"
               >
                 @if (isLoading()) {
@@ -177,10 +182,6 @@ import { AuthService } from '../../../core/services/auth.service';
             </div>
           </div>
 
-          <!-- Terms -->
-          <p class="terms-text">
-            Al continuar, aceptas los términos y condiciones
-          </p>
         </div>
       </div>
     </ion-content>
@@ -390,14 +391,6 @@ import { AuthService } from '../../../core/services/auth.service';
         font-weight: 600;
       }
 
-      /* Terms */
-      .terms-text {
-        color: rgba(255, 255, 255, 0.7);
-        font-size: 0.8125rem;
-        text-align: center;
-        margin-top: 20px;
-      }
-
       /* Responsive adjustments for smaller phones */
       @media (max-height: 750px) {
         .register-page {
@@ -441,9 +434,6 @@ import { AuthService } from '../../../core/services/auth.service';
           margin-top: 16px;
         }
 
-        .terms-text {
-          margin-top: 16px;
-        }
       }
 
       /* Small phones (iPhone SE) */
@@ -484,6 +474,8 @@ export class RegisterPage {
   isLoading = signal(false);
   errorMessage = signal('');
   successMessage = signal('');
+  accepted = signal(false);
+  measuring = signal(false);
 
   // Date limits for birthdate picker (18-100 years old)
   maxBirthDate: string;
@@ -542,7 +534,7 @@ export class RegisterPage {
   }
 
   async onSubmit(): Promise<void> {
-    if (!this.registerForm.valid) return;
+    if (!this.registerForm.valid || !this.accepted()) return;
 
     const { fullName, birthDate, email, password, confirmPassword } =
       this.registerForm.value;
@@ -564,6 +556,7 @@ export class RegisterPage {
       password,
       fullName,
       birthDateOnly,
+      acceptedNotice(this.measuring()),
     );
 
     this.isLoading.set(false);
