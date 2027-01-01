@@ -614,23 +614,20 @@ export class SettingsPage implements OnInit {
     await toast.present();
 
     if (!result.error) {
-      // If user is not registered, offer to share invitation
-      if (!result.isRegistered) {
-        const alert = await this.alertController.create({
-          header: 'Compartir invitación',
-          message: `${email} no tiene cuenta en Finanzarte. ¿Quieres enviarle un mensaje para que se registre?`,
-          buttons: [
-            { text: 'No, gracias', role: 'cancel' },
-            {
-              text: 'Compartir',
-              handler: () => {
-                this.household.shareInvitation(email);
-              }
+      const alert = await this.alertController.create({
+        header: 'Avísale a tu pareja',
+        message: `Verá la invitación al entrar a Finanzarte con ${email}. ¿Quieres mandarle un mensaje?`,
+        buttons: [
+          { text: 'No, gracias', role: 'cancel' },
+          {
+            text: 'Compartir',
+            handler: () => {
+              this.household.shareInvitation(email);
             }
-          ]
-        });
-        await alert.present();
-      }
+          }
+        ]
+      });
+      await alert.present();
       this.inviteEmail = '';
     }
   }

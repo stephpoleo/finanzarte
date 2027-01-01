@@ -236,7 +236,7 @@ export class HouseholdService {
       .eq('invited_email', email)
       .eq('status', 'pending');
 
-    console.log('[Household] loadInvitations for', email, '- data:', data, '- error:', error);
+    if (error) console.error('Error loading invitations:', error.message);
 
     // An empty result also counts: it clears invitations that were cancelled.
     if (data) {
@@ -315,7 +315,7 @@ export class HouseholdService {
 
   // ==================== Invitations ====================
 
-  async invitePartner(email: string): Promise<{ error: Error | null; isRegistered?: boolean }> {
+  async invitePartner(email: string): Promise<{ error: Error | null }> {
     const access = this.env.checkAccess();
     const household = this.householdData();
 
@@ -323,26 +323,18 @@ export class HouseholdService {
 
     if (access.mode === 'dev') {
       // Simulate invitation in dev mode
-      return { error: null, isRegistered: false };
+      return { error: null };
     }
 
     if (access.mode === 'error') return { error: access.error };
 
-    // Check if the email is registered
-    const { data: userId } = await this.supabase.client
-      .rpc('get_user_id_by_email', { p_email: email });
-
-    const isRegistered = !!userId;
-    console.log(`[Invitation] Email: ${email}, userId found: ${userId}, isRegistered: ${isRegistered}`);
-
-    // Insert invitation
+    // The invitation is matched by email, so whether the account exists is not checked.
     const { error } = await this.supabase.client
       .from('household_invitations')
       .insert({
         household_id: household.id,
         invited_by: access.userId,
-        invited_email: email.toLowerCase().trim(),
-        invited_user_id: userId || null
+        invited_email: email.toLowerCase().trim()
       });
 
     if (error) {
@@ -358,14 +350,14 @@ export class HouseholdService {
           return { error: new Error('Ya existe una invitación para este correo') };
         }
         this.analytics.track('invitacion_enviada', access.userId);
-        return { error: null, isRegistered };
+        return { error: null };
       }
       return { error: new Error(error.message) };
     }
 
     this.analytics.track('invitacion_enviada', access.userId);
 
-    return { error: null, isRegistered };
+    return { error: null };
   }
 
   /**

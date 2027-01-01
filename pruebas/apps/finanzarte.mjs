@@ -30,6 +30,7 @@ async function persona(nombre, correo) {
   const p = await ctx.newPage();
   p.setDefaultTimeout(8000);
   p.on('pageerror', (e) => erroresJs.push(`${nombre}: ${e.message.slice(0, 150)}`));
+  p.on('console', (m) => { if (/content security policy/i.test(m.text())) erroresJs.push(`${nombre}: ${m.text().slice(0, 200)}`); });
   const texto = () => p.innerText('body');
   const yo = {
     nombre, correo, p, texto,
@@ -231,6 +232,27 @@ try {
     const resumen = await api(extra.token, 'POST', 'rpc/get_household_income_summary', { p_household_id: hogar });
     return !entra.ok && !resumen.ok;
   });
+  const saldo = async (id) => (await pool.query('select current_amount from savings_goals where id = $1', [id])).rows[0].current_amount;
+  const crearMeta = async (yo, hogar) => (await api(yo.token, 'POST', 'savings_goals', { user_id: yo.id, name: 'Viaje', target_amount: 1000, household_id: hogar })).datos;
+  await paso('Metas: la pareja aporta a la meta común, pero no se queda con ella', async () => {
+    const [meta] = await crearMeta(ana, hogarId);
+    await api(beto.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: beto.id, amount: 50 });
+    await api(beto.token, 'PATCH', 'savings_goals?id=eq.' + meta.id, { user_id: beto.id, household_id: null });
+    const fila = (await pool.query('select * from savings_goals where id = $1', [meta.id])).rows[0];
+    return fila.current_amount === 50 && fila.user_id === ana.id && fila.household_id === hogarId;
+  });
+  await paso('Metas: una extraña no cambia saldos ni mete metas en otro hogar', async () => {
+    const [meta] = await crearMeta(ana, null);
+    const [suya] = await crearMeta(extra, null);
+    await api(extra.token, 'POST', 'savings_deposits', { goal_id: meta.id, user_id: extra.id, amount: -40 });
+    const [deposito] = (await api(extra.token, 'POST', 'savings_deposits', { goal_id: suya.id, user_id: extra.id, amount: 30 })).datos;
+    await api(extra.token, 'PATCH', 'savings_deposits?id=eq.' + deposito.id, { goal_id: meta.id });
+    await api(extra.token, 'DELETE', 'savings_deposits?id=eq.' + deposito.id);
+    const intrusa = await api(extra.token, 'POST', 'savings_goals', { user_id: extra.id, name: 'Intrusa', target_amount: 1, household_id: hogarId });
+    return (await saldo(meta.id)) === 0 && !intrusa.ok;
+  });
+  await paso('Nadie puede averiguar si un correo tiene cuenta', async () =>
+    !(await api(extra.token, 'POST', 'rpc/get_user_id_by_email', { p_email: 'ana@prueba.test' })).ok);
   await paso('Al salir del hogar, ambos dejan de ver los gastos del otro', async () => {
     await beto.abrir('/dashboard');
     await beto.p.locator('.settings-btn').click();
@@ -275,6 +297,22 @@ try {
       && JSON.stringify(resto) === '{"$process_person_profile":false,"$geoip_disable":true}'
       && (c.event === 'regreso_semanal' ? Number.isInteger(semana) : semana === undefined);
   }), todos.map((m) => m.cuerpo).join(' '));
+  await paso('Cerrar sesión, aun sin conexión, no deja nada de la persona en el teléfono', async () => {
+    await ana.abrir('/settings');
+    await ana.p.evaluate(() => { window.memoriaAnterior = true; });
+    await ana.p.route('**/auth/v1/logout**', (r) => r.abort());
+    await ana.p.getByText('Cerrar Sesión').last().click();
+    await ana.p.locator('ion-alert button').last().click();
+    await ana.p.waitForURL((u) => u.pathname === '/auth/login');
+    const queda = () => ana.p.evaluate(() => !!window.memoriaAnterior || Object.keys(localStorage).some((k) => k.includes('auth-token')));
+    if (!(await hasta(async () => !(await queda())))) return false;
+    await ana.abrir('/dashboard');
+    return hasta(async () => ana.p.url().includes('/auth/login'));
+  });
+  await paso('La app pone sus cabeceras de seguridad', async () => {
+    const c = (await fetch(URL_APP + '/')).headers;
+    return /script-src 'self'(;|$)/.test(c.get('content-security-policy')) && c.get('x-frame-options') === 'DENY';
+  });
   anotar('La app no lanzó errores internos', !erroresJs.length, erroresJs.join(' | '));
 } finally {
   await navegador.close();
