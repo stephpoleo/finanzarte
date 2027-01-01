@@ -1,9 +1,10 @@
 import { Component, computed, ElementRef, inject, input, OnInit, output, signal, viewChild } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { IncomeSourceService } from '../../core/services/income-source.service';
-import { IncomeFrequency, IncomeSource, PaySchedule } from '../../models';
+import { IncomeFrequency, IncomeSource, PayFrequency, PaySchedule, toDateKey } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
+import { PayHistoryService } from '../../core/services/pay-history.service';
 import { isComplete, Payslip, PayslipError, PayslipResult, toPaySchedule } from './payslip';
 import { readPayslips } from './payslip-reader';
 
@@ -16,16 +17,16 @@ type Kind = 'same' | 'two' | 'varies';
   imports: [FormsModule, AmountInputDirective, CurrencyMxnPipe],
   template: `
     @if (confirming()) {
-      <p class="step">Leímos tu recibo</p>
+      <p class="step">{{ byHand() ? 'Con este pago' : previous() ? 'Con este recibo y tus pagos anteriores' : 'Leímos tu recibo' }}</p>
       <h2 #title tabindex="-1">
         @if (kind() === 'two') {
-          Cobras {{ amount | currencyMxn }} el día 15 y {{ monthEndAmount | currencyMxn }} a fin de mes, ¿es correcto?
+          Cobras {{ varies() ? 'al menos ' : '' }}{{ amount | currencyMxn }} el día 15 y {{ monthEndAmount | currencyMxn }} a fin de mes, ¿es correcto?
         } @else {
-          Cobras {{ kind() === 'varies' ? 'al menos ' : '' }}{{ amount | currencyMxn }} {{ unit() }}{{ frequency() === 'weekly' ? ', el ' + weekdayName() : '' }}, ¿es correcto?
+          Cobras {{ varies() ? 'al menos ' : '' }}{{ amount | currencyMxn }} {{ unit() }}{{ frequency() === 'weekly' ? ', el ' + weekdayName() : '' }}, ¿es correcto?
         }
       </h2>
-      @if (kind() === 'varies') {
-        <p class="card-note">Tus recibos traen montos distintos. Calculamos con el menor para que no te falte.</p>
+      @if (varies()) {
+        <p class="card-note">Tus pagos no son iguales. Calculamos con el menor para que no te falte.</p>
       }
       @for (note of notes(); track note) {
         <p class="card-note">{{ note }}</p>
@@ -34,7 +35,7 @@ type Kind = 'same' | 'two' | 'varies';
         <p class="form-error" role="alert">{{ message() }}</p>
       }
       <button type="button" class="primary-btn" [disabled]="saving() || reading()" (click)="save()">Sí, es correcto</button>
-      <button type="button" class="text-btn" [disabled]="saving() || reading()" (click)="correct()">Corregir</button>
+      <button type="button" class="text-btn" [disabled]="saving() || reading()" (click)="byHand() ? back() : correct()">{{ byHand() ? 'Cancelar' : 'Corregir' }}</button>
       @if (canAddOther()) {
         <p class="other-note" id="other-note">¿La otra quincena te pagan distinto? Agrega también ese recibo. Es opcional.</p>
         <input #other type="file" hidden multiple [accept]="accept" (change)="readFiles(other, true)" />
@@ -52,7 +53,7 @@ type Kind = 'same' | 'two' | 'varies';
         @if (source(); as now) {
           <p class="current">{{ now.name }}, hoy: <strong>{{ now.is_variable ? 'al menos ' : '' }}{{ now.amount | currencyMxn }}{{ now.frequency === 'biweekly' && now.month_end_amount != null ? ' y ' + (now.month_end_amount | currencyMxn) : '' }}</strong> {{ unit() }}</p>
         }
-        <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono y no lo guardamos.</p>
+        <p class="card-note" id="payslip-note">Sube tu recibo de nómina (XML o PDF) y de ahí sacamos cada cuándo y cuánto cobras. Se lee en tu teléfono. No guardamos el archivo, solo la fecha y el monto del pago, y solo tú los ves.</p>
         <input #file type="file" hidden multiple [accept]="accept" (change)="readFiles(file)" />
         <button type="button" class="primary-btn" aria-describedby="payslip-note" [disabled]="reading()" (click)="file.click()">{{ reading() ? 'Leyendo…' : 'Usar mi recibo de nómina' }}</button>
         @if (message()) {
@@ -80,7 +81,7 @@ type Kind = 'same' | 'two' | 'varies';
 
         <div class="choices kinds" role="group" aria-label="¿Cobras lo mismo en cada pago?">
           @for (k of kinds(); track k.value) {
-            <button type="button" class="chip" [class.active]="kind() === k.value" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value)">{{ k.label }}</button>
+            <button type="button" class="chip" [class.active]="kind() === k.value" [attr.aria-pressed]="kind() === k.value" (click)="kind.set(k.value); twoVary.set(false)">{{ k.label }}</button>
           }
         </div>
 
@@ -157,6 +158,7 @@ type Kind = 'same' | 'two' | 'varies';
 })
 export class PayScheduleComponent implements OnInit {
   private incomeSources = inject(IncomeSourceService);
+  private history = inject(PayHistoryService);
 
   /** The income to change. Without one, it adds the first. */
   source = input<IncomeSource | null>(null);
@@ -172,6 +174,9 @@ export class PayScheduleComponent implements OnInit {
   frequencyChosen = signal(false);
   frequency = signal<IncomeFrequency>('biweekly');
   kind = signal<Kind>('same');
+  /** Two amounts that are the least of each half of the month */
+  twoVary = signal(false);
+  varies = computed(() => this.kind() === 'varies' || (this.kind() === 'two' && this.twoVary()));
   weekday = signal(5);
   amount = 0;
   monthEndAmount = 0;
@@ -191,8 +196,14 @@ export class PayScheduleComponent implements OnInit {
   private payslips = signal<Payslip[]>([]);
   accept = '.xml,.pdf,text/xml,application/xml,application/pdf';
 
-  /** With one payslip of a quincena, the other payment of the month may differ */
-  canAddOther = computed(() => this.frequency() === 'biweekly' && this.payslips().length === 1);
+  /** What was understood, until the user confirms it */
+  private read = signal<PayslipResult | null>(null);
+  previous = computed(() => this.read()?.previous ?? 0);
+  /** A payment written in the history, not taken from a payslip */
+  byHand = signal(false);
+  canAddOther = computed(() => !this.byHand() && !!this.read()?.otherHalfMissing);
+  /** An income added before its payments failed to save: trying again must not add another */
+  private added = '';
 
   frequencies: { value: IncomeFrequency; label: string }[] = [
     { value: 'weekly', label: 'Cada semana' },
@@ -228,7 +239,23 @@ export class PayScheduleComponent implements OnInit {
     this.amount = source.amount;
     this.monthEndAmount = source.month_end_amount ?? 0;
     this.weekday.set(source.pay_weekday ?? 5);
-    this.kind.set(source.is_variable ? 'varies' : source.month_end_amount != null ? 'two' : 'same');
+    this.setKind(source.month_end_amount != null, !!source.is_variable);
+  }
+
+  private setKind(two: boolean, varies: boolean): void {
+    this.kind.set(two ? 'two' : varies ? 'varies' : 'same');
+    this.twoVary.set(two && varies);
+  }
+
+  /** A payment that the user wrote, with the same rules as one from a payslip. */
+  addPayment(payDate: string, amount: number): void {
+    const source = this.source();
+    if (!source || source.frequency === 'annual') return;
+    this.byHand.set(true);
+    this.message.set('');
+    this.fill(toPaySchedule([{ source: 'xml', amount, frequency: source.frequency, payDate, extraordinary: false, notes: [] }], source, this.history.records()));
+    // The day of the week they are paid does not change because of one payment
+    this.weekday.set(source.pay_weekday ?? 5);
   }
 
   choose(frequency: IncomeFrequency): void {
@@ -243,6 +270,10 @@ export class PayScheduleComponent implements OnInit {
   }
 
   back(): void {
+    this.confirming.set(false);
+    if (this.byHand()) this.ngOnInit(); // as it was before that payment
+    this.byHand.set(false);
+    this.read.set(null);
     this.frequencyChosen.set(false);
     this.missing.set('');
     this.message.set('');
@@ -253,14 +284,19 @@ export class PayScheduleComponent implements OnInit {
     const files = Array.from(input.files ?? []);
     input.value = ''; // so the same file can be chosen again
     if (!files.length || this.reading()) return;
+    if (this.source() && !this.history.loaded()) {
+      this.message.set('No pudimos cargar tus pagos anteriores para compararlos. Revisa tu conexión y vuelve a abrir esta pantalla.');
+      return;
+    }
     this.reading.set(true);
     this.message.set('');
     try {
       const read = await readPayslips(files);
       if (addToRead) this.checkOther(read);
       const all = addToRead ? [...this.payslips(), ...read] : read;
-      const schedule = toPaySchedule(all);
+      const schedule = toPaySchedule(all, this.source(), this.history.records());
       this.payslips.set(all);
+      this.byHand.set(false);
       this.fill(schedule);
     } catch (error) {
       this.message.set(error instanceof PayslipError ? error.message : 'No pudimos leer este archivo. Prueba con otro o escribe los datos a mano.');
@@ -280,7 +316,8 @@ export class PayScheduleComponent implements OnInit {
   private fill(read: PayslipResult): void {
     this.amount = read.amount ?? 0;
     this.monthEndAmount = read.monthEndAmount ?? 0;
-    this.kind.set(read.varies ? 'varies' : read.monthEndAmount !== null ? 'two' : 'same');
+    this.read.set(read);
+    this.setKind(read.monthEndAmount !== null, read.varies);
     this.notes.set(read.notes);
     this.weekday.set(read.weekday ?? this.source()?.pay_weekday ?? 5);
     if (read.frequency) this.frequency.set(read.frequency);
@@ -324,16 +361,42 @@ export class PayScheduleComponent implements OnInit {
       amount: this.amount,
       frequency: this.frequency(),
       month_end_amount: two ? this.monthEndAmount : null,
-      is_variable: this.kind() === 'varies',
+      is_variable: this.varies(),
       pay_weekday: this.weekday()
     };
-    const source = this.source();
-    const { error } = source
-      ? await this.incomeSources.updateIncomeSource(source.id, { ...schedule, name: this.name.trim() || source.name })
-      : await this.incomeSources.addIncomeSource({ name: this.name.trim() || 'Sueldo', ...schedule });
+    const error = await this.store(schedule).catch(() => new Error(''));
     this.saving.set(false);
 
     if (error) this.message.set('No se pudo guardar. Revisa tu conexión e intenta de nuevo.');
     else this.saved.emit();
+  }
+
+  /** The payments go first: if they fail, what the user gets stays as it was. */
+  private async store(schedule: PaySchedule): Promise<Error | null> {
+    const source = this.source();
+    const read = this.read();
+    // Payments count only if the user left what came out of them
+    const fromPayments = !!read?.payments.length && read.amount === schedule.amount
+      && read.monthEndAmount === (schedule.month_end_amount ?? null) && read.varies === schedule.is_variable
+      && (read.frequency ?? schedule.frequency) === schedule.frequency;
+    const retrying = !source && !!this.added;
+    let id = source?.id ?? this.added;
+    if (!id) {
+      const { data, error } = await this.incomeSources.addIncomeSource({ name: this.name.trim() || 'Sueldo', ...schedule });
+      if (error || !data) return error ?? new Error('');
+      id = this.added = data.id;
+    }
+    if (fromPayments) {
+      const { error } = await this.history.save(id, schedule.frequency as PayFrequency, read.payments);
+      if (error) return error;
+    }
+    if (!source) return retrying ? (await this.incomeSources.updateIncomeSource(id, { ...schedule, name: this.name.trim() || 'Sueldo' })).error : null;
+
+    // A change by hand, such as a raise: what they got before no longer says how much they get
+    const changed = source.amount !== schedule.amount || source.frequency !== schedule.frequency
+      || (source.month_end_amount ?? null) !== schedule.month_end_amount || !!source.is_variable !== schedule.is_variable;
+    const pay_history_from = fromPayments ? read.historyFrom
+      : changed && !this.confirming() ? toDateKey(new Date()) : source.pay_history_from;
+    return (await this.incomeSources.updateIncomeSource(id, { ...schedule, pay_history_from, name: this.name.trim() || source.name })).error;
   }
 }

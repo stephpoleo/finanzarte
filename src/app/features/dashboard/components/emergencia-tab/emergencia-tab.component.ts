@@ -1,4 +1,4 @@
-import { Component, Input, OnInit } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { IonIcon } from '@ionic/angular/standalone';
@@ -57,17 +57,17 @@ interface EmergencyMilestone {
   months: number;
   emoji: string;
 }
+import { EmergencyShareComponent } from '../../../paycheck/emergency-share.component';
 import { ConfirmDeleteService } from '../../../../shared/confirm-delete.service';
 
 @Component({
   selector: 'app-emergencia-tab',
   standalone: true,
-  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective],
+  imports: [CommonModule, FormsModule, IonIcon, CurrencyMxnPipe, AmountInputDirective, EmergencyShareComponent],
   templateUrl: './emergencia-tab.component.html',
   styleUrls: ['./emergencia-tab.component.scss']
 })
 export class EmergenciaTabComponent implements OnInit {
-  @Input() emergencyAvailableSavings = 0;
 
   // Sub-tabs state
   emergencySubTab: 'savings' | 'planb' = 'savings';
@@ -338,22 +338,6 @@ export class EmergenciaTabComponent implements OnInit {
 
   get emergencyMonthsCovered(): number {
     return this.emergencyBase > 0 ? this.emergencyCurrentSavings / this.emergencyBase : 0;
-  }
-
-  get emergencyRecommendedPct(): number {
-    const next = this.getNextMilestone();
-    if (!next) return 0;
-
-    // Calculate recommended percentage based on milestone progress
-    if (next.months <= 1) return 100;
-    if (next.months <= 3) return 75;
-    if (next.months <= 6) return 50;
-    if (next.months <= 24) return 25;
-    return 0;
-  }
-
-  get emergencyRecommendedAmount(): number {
-    return (this.emergencyRecommendedPct / 100) * this.emergencyAvailableSavings;
   }
 
   toggleEmergencyTips(): void {

@@ -51,8 +51,7 @@ import {
   IncomeFrequency,
   EXPENSE_CATEGORIES,
   EXPENSE_CATEGORY_COLORS,
-  ExpenseSplitMode,
-  EMERGENCY_MILESTONES
+  ExpenseSplitMode
 } from '../../../../models';
 
 interface ChartSegment {
@@ -313,30 +312,14 @@ export class PresupuestoTabComponent implements OnInit {
     await this.household.updateSplitMode(mode);
   }
 
-  // Emergency fund allocation driven by EMERGENCY_MILESTONES (the same source of
-  // truth shown in the Emergencia tab "Metas de Emergencia" section).
-  get emergencyRecommendedPct(): number {
-    const currentSavings = this.userSettings.emergencyCurrentSavings();
-    const monthlyExpenses = this.totalExpenses;
-
-    // If expenses haven't loaded yet, assume fund is incomplete
-    if (monthlyExpenses <= 0) return currentSavings < 10000 ? 100 : 50;
-    if (currentSavings < 10000) return 100; // Aún no alcanza base
-
-    const monthsCovered = currentSavings / monthlyExpenses;
-    for (const m of EMERGENCY_MILESTONES) {
-      if (monthsCovered < m.months) return m.recommendedPercentage;
-    }
-    return 0; // Final milestone reached
-  }
-
   /** What the goals already set aside. "Disponible" subtracts it too, so no recommendation may reuse it. */
   get goalsAmount(): number {
     return Math.min(this.paycheck.monthlySaving(), this.availableSavings);
   }
 
+  /** The part the user chose */
   get emergencyAllocationAmount(): number {
-    return (this.emergencyRecommendedPct / 100) * (this.availableSavings - this.goalsAmount);
+    return Math.min(this.paycheck.emergencyMonthly(), this.availableSavings - this.goalsAmount);
   }
 
   get longtermAllocationAmount(): number {

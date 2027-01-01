@@ -14,6 +14,8 @@ export interface IncomeSource {
   is_variable?: boolean;
   /** Payday of a weekly income, 0 is Sunday. Missing means Friday */
   pay_weekday?: number;
+  /** Payments before this date no longer count: the user changed the amount by hand */
+  pay_history_from?: string | null;
   created_at: string;
   updated_at: string;
 }

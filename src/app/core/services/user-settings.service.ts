@@ -1,7 +1,7 @@
 import { Injectable, signal, computed } from '@angular/core';
 import { SupabaseService } from './supabase.service';
 import { EnvironmentService } from './environment.service';
-import { UserSettings, DEFAULT_USER_SETTINGS, FINANCIAL_LEVELS, EMERGENCY_MILESTONES } from '../../models';
+import { UserSettings, DEFAULT_USER_SETTINGS, FINANCIAL_LEVELS } from '../../models';
 import { MOCK_SETTINGS } from '../../data/mock-data';
 
 @Injectable({
@@ -12,11 +12,17 @@ export class UserSettingsService {
 
   settings = computed(() => this.settingsData());
 
+  /** False until a load succeeds */
+  loaded = computed(() => this.settingsData() !== null && !this.failed());
+  private failed = signal(false);
+  private loading: Promise<UserSettings | null> | null = null;
+
   // ==================== Emergency Fund Computed ====================
   emergencyMonthlyIncome = computed(() => this.settingsData()?.emergency_monthly_income ?? 0);
   emergencyMonthlyExpenses = computed(() => this.settingsData()?.emergency_monthly_expenses ?? 0);
   emergencyCurrentSavings = computed(() => this.settingsData()?.emergency_current_savings ?? 0);
   emergencyTargetMonths = computed(() => this.settingsData()?.emergency_target_months ?? 6);
+  emergencyMonthlyPct = computed(() => this.settingsData()?.emergency_monthly_pct ?? null);
   emergencyCashAmount = computed(() => this.settingsData()?.emergency_cash_amount ?? 0);
 
   emergencyMonthsCovered = computed(() => {
@@ -33,15 +39,6 @@ export class UserSettingsService {
     const target = this.emergencyTargetAmount();
     if (target <= 0) return 0;
     return Math.min(100, (this.emergencyCurrentSavings() / target) * 100);
-  });
-
-  emergencyRecommendedPercentage = computed(() => {
-    const months = this.emergencyMonthsCovered();
-    const milestone = EMERGENCY_MILESTONES.find((m, i, arr) => {
-      const nextMilestone = arr[i + 1];
-      return months < m.months || !nextMilestone;
-    });
-    return milestone?.recommendedPercentage ?? 25;
   });
 
   // ==================== Long-Term Savings Computed ====================
@@ -144,7 +141,15 @@ export class UserSettingsService {
     }
   }
 
-  async loadSettings(): Promise<UserSettings | null> {
+  /** Two screens may ask at once, and the first time it creates the row: only one may do it. */
+  loadSettings(): Promise<UserSettings | null> {
+    this.loading ??= this.fetchSettings()
+      .then(settings => { this.failed.set(!settings); return settings; })
+      .finally(() => this.loading = null);
+    return this.loading;
+  }
+
+  private async fetchSettings(): Promise<UserSettings | null> {
     const access = this.env.checkAccess();
 
     if (access.mode === 'dev') {
@@ -239,6 +244,7 @@ export class UserSettingsService {
     emergency_current_savings?: number;
     emergency_target_months?: number;
     emergency_cash_amount?: number;
+    emergency_monthly_pct?: number;
   }): Promise<{ error: Error | null }> {
     return this.updateSettings(settings);
   }

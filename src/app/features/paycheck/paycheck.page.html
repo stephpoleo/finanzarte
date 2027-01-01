@@ -61,6 +61,12 @@
             <p class="card-note">Incluye {{ paycheck.otherIncome() | currencyMxn }}, la parte de tus otros ingresos para estos días.</p>
           }
 
+          @if (!paycheck.correction()) {
+            @if (paycheck.average(); as average) {
+              <p class="card-note average-note">Con {{ average.count }} pagos guardados ganas {{ average.amount | currencyMxn }} en promedio. Calculamos con el menor para que no te falte.</p>
+            }
+          }
+
           @if (editing() === 'payment') {
             <form class="payment-form" (ngSubmit)="savePayment()">
               <label class="field">
@@ -72,6 +78,7 @@
                 <button type="button" class="text-btn" [disabled]="saving()" (click)="useUsualPayment()">Volver a {{ paycheck.usualIncome() | currencyMxn }}</button>
               }
               <button type="button" class="text-btn" (click)="editing.set('schedule')">Cambiar cómo cobro siempre</button>
+              <button type="button" class="text-btn" (click)="goToPayments()">Ver mis pagos guardados</button>
             </form>
           }
 
@@ -136,7 +143,9 @@
                             <span class="item-detail">En pareja, {{ goal.goalMonthly | currencyMxn }} al mes entre los dos.</span>
                           }
                           <span class="item-detail">
-                            @if (goal.monthly > 0) {
+                            @if (goal.emergency) {
+                              {{ paycheck.emergencyPct() }}% de lo que te queda, {{ goal.monthly | currencyMxn }} al mes. {{ partLabel() }}
+                            } @else if (goal.monthly > 0) {
                               {{ goal.shared ? 'Tu parte: ' : '' }}{{ goal.monthly | currencyMxn }} al mes. {{ partLabel() }}
                             } @else {
                               Aún sin monto al mes
@@ -147,7 +156,9 @@
                         <button type="button" class="row-action" [attr.aria-expanded]="editingSavingId() === goal.id"
                           [attr.aria-label]="'Cambiar cuánto apartas para ' + goal.name" (click)="toggleSaving(goal)">{{ editingSavingId() === goal.id ? 'Cerrar' : 'Cambiar' }}</button>
                       </div>
-                      @if (editingSavingId() === goal.id) {
+                      @if (editingSavingId() === goal.id && goal.emergency) {
+                        <div class="item-edit"><app-emergency-share /></div>
+                      } @else if (editingSavingId() === goal.id) {
                         <form class="item-edit" (ngSubmit)="saveSaving(goal)">
                           <label class="field">
                             <span>{{ goal.shared ? '¿Cuánto apartan al mes entre los dos?' : '¿Cuánto apartas al mes?' }}</span>
@@ -213,12 +224,23 @@
 
       @if (!paycheck.savesSomething() && paycheck.free() > 0) {
         <button type="button" class="page-link invite start-saving" (click)="startSaving()">
-          @if (paycheck.savings().length) {
+          @if (paycheck.goalSavings().length) {
             <span>¿Cuánto quieres ahorrar al mes?<span>Ponle un monto a tu meta y lo restamos primero.</span></span>
           } @else {
             <span>¿Quieres ahorrar una parte?<span>Crea una meta y la restamos primero. Es opcional.</span></span>
           }
           <ion-icon aria-hidden="true" name="leaf-outline"></ion-icon>
+        </button>
+      } @else if (choosingEmergency()) {
+        <section class="page-card" aria-labelledby="emergency-title">
+          <h2 id="emergency-title">Tu fondo de emergencia</h2>
+          <app-emergency-share />
+          <button type="button" class="text-btn" (click)="choosingEmergency.set(false)">Cerrar</button>
+        </section>
+      } @else if (paycheck.emergencyPct() === null && paycheck.emergencyMissing() > 0 && paycheck.free() > 0) {
+        <button type="button" class="page-link invite" (click)="choosingEmergency.set(true)">
+          <span>¿Apartas algo para emergencias?<span>Elige qué parte y la restamos primero. Es opcional.</span></span>
+          <ion-icon aria-hidden="true" name="shield-checkmark-outline"></ion-icon>
         </button>
       }
 

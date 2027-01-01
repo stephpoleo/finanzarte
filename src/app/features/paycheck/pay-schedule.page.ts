@@ -1,17 +1,19 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
 import { IonContent, IonHeader, IonIcon, IonToolbar, NavController, ViewWillEnter } from '@ionic/angular/standalone';
 import { addIcons } from 'ionicons';
 import { arrowBackOutline } from 'ionicons/icons';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { PaycheckService } from '../../core/services/paycheck.service';
+import { Payment } from '../../models';
+import { PayHistoryComponent } from './pay-history.component';
 import { PayScheduleComponent } from './pay-schedule.component';
 
 /** The only place to change a salary from the start page: with a payslip or by hand. */
 @Component({
   selector: 'app-pay-schedule-page',
   standalone: true,
-  imports: [IonContent, IonHeader, IonIcon, IonToolbar, PayScheduleComponent],
+  imports: [IonContent, IonHeader, IonIcon, IonToolbar, PayHistoryComponent, PayScheduleComponent],
   template: `
     <ion-header class="ion-no-border">
       <ion-toolbar class="page-toolbar">
@@ -40,6 +42,11 @@ import { PayScheduleComponent } from './pay-schedule.component';
           <section class="page-card">
             <app-pay-schedule [source]="source()" [suggestedName]="name" (saved)="saved()" (cancelled)="goBack()" />
           </section>
+          @if (source(); as income) {
+            <section class="page-card" aria-labelledby="history-title">
+              <app-pay-history [source]="income" (added)="addPayment($event)" />
+            </section>
+          }
         }
       </main>
     </ion-content>
@@ -75,6 +82,13 @@ export class PaySchedulePage implements ViewWillEnter {
       return;
     }
     this.loading.set(false);
+  }
+
+  private schedule = viewChild(PayScheduleComponent);
+
+  /** The answer to confirm is above the list */
+  addPayment({ pay_date, amount }: Payment): void {
+    this.schedule()?.addPayment(pay_date, amount);
   }
 
   /** What changed for good wins over this payment's correction. */

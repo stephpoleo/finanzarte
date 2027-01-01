@@ -117,6 +117,8 @@ async function revisar(p, pantalla) {
   const { chicos, juntos, ancho, fuera, encimados, cortados } = await medir(p);
   anotar(`${pantalla}: botones de al menos ${MINIMO} px`, !chicos.length, chicos.join(', '));
   if (juntos.length) anotar(`${pantalla}: editar y borrar separados`, false, juntos.join(', '));
+  const vacios = await p.evaluate(() => [...document.querySelectorAll('ion-icon')].filter((i) => i.checkVisibility() && !i.shadowRoot?.querySelector('svg')).map((i) => i.getAttribute('name')));
+  if (vacios.length) anotar(`${pantalla}: todos los íconos se ven`, false, vacios.join(', '));
   if (encimados.length) anotar(`${pantalla}: textos sin encimarse`, false, encimados.join(', '));
   if (cortados.length) anotar(`${pantalla}: textos completos`, false, cortados.join(', '));
   if (fuera.length) anotar(`${pantalla}: nada se sale de la pantalla`, false, fuera.join(', '));
@@ -220,6 +222,20 @@ try {
   await revisar(nueva, 'Cambiar el sueldo');
   await nueva.locator('app-pay-schedule-page').getByRole('button', { name: 'Cada quincena' }).click();
   await revisar(nueva, 'Cambiar el sueldo a mano');
+  await pool.query(`insert into pay_records (user_id, income_source_id, frequency, pay_date, amount)
+    select i.user_id, i.id, 'biweekly', d::date, 12000 + extract(day from d::date) from income_sources i, unnest(array['2026-09-15', '2026-09-30', '2026-10-15', '2026-10-30', '2026-11-13', '2026-11-30', '2026-12-15']) d
+    where i.user_id = (select id from auth.users where email = 'sol@prueba.test')`);
+  await pool.query(`update income_sources set pay_history_from = '2026-10-01' where user_id = (select id from auth.users where email = 'sol@prueba.test')`);
+  await nueva.reload();
+  await nueva.getByRole('button', { name: 'Ver los 7 pagos' }).click();
+  await nueva.getByRole('button', { name: 'Agregar un pago sin recibo' }).click();
+  await nueva.getByRole('button', { name: 'Revisar' }).click(); // sin fecha: muestra el error
+  await revisar(nueva, 'Historial de pagos');
+  await nueva.locator('input[name=date]').fill('2026-12-31');
+  await nueva.locator('input[name=payment]').fill('19000');
+  await nueva.getByRole('button', { name: 'Revisar' }).click();
+  await nueva.getByRole('button', { name: 'Sí, es correcto' }).waitFor();
+  await revisar(nueva, 'Confirmar un pago con historial');
   await nueva.close();
 
   for (const [pantalla, ruta] of [['Entrar', '/auth/login'], ['Registro', '/auth/register']]) { await abrir(publico, ruta); await revisar(publico, pantalla); }
@@ -253,6 +269,12 @@ try {
     await p.locator('.nav-tab', { hasText: t }).click();
     for (const s of abrirAntes) await p.locator(s).click();
     await revisar(p, t);
+    if (t === 'Emergencia') {
+      await p.locator('app-emergency-share').getByRole('button', { name: '20%' }).click();
+      await p.locator('app-emergency-share').getByText('Apartas').waitFor();
+      await p.locator('app-emergency-share').getByRole('button', { name: 'Otro' }).click();
+      await revisar(p, 'Emergencia con porcentaje');
+    }
     for (const nombre of formularios) { const b = p.getByLabel(nombre, { exact: true }); if (await b.isEnabled()) await b.click(); }
     if (formularios.length) await revisar(p, `${t} con formularios`);
     if (t === 'Emergencia') {
@@ -273,9 +295,11 @@ try {
     await p.getByRole('button', { name: 'Ver por qué' }).click();
     await p.getByLabel('Cambiar cómo se paga Renta').click();
     await p.locator('app-paycheck').getByRole('button', { name: 'Falta un gasto' }).click();
-    await p.getByLabel('Cambiar cuánto apartas para Viaje').click();
+    await p.getByLabel('Cambiar cuánto apartas para Fondo de emergencia').click();
   };
   await abrirQuincena();
+  await revisar(p, 'Quincena con el fondo de emergencia');
+  await p.getByLabel('Cambiar cuánto apartas para Viaje').click();
   await revisar(p, 'Quincena con formularios');
   await p.emulateMedia({ colorScheme: 'dark' });
   await abrirQuincena();

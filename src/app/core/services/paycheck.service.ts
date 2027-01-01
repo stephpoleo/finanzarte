@@ -7,8 +7,14 @@ import { HouseholdService } from './household.service';
 import { DebtService } from './debt.service';
 import { SavingsGoalService } from './savings-goal.service';
 import { ShortTermGoalService } from './short-term-goal.service';
+import { UserSettingsService } from './user-settings.service';
+import { PayHistoryService } from './pay-history.service';
 import {
+  averagePay,
+  countedRecords,
   cycleLabels,
+  EMERGENCY_BASE_AMOUNT,
+  EMERGENCY_LAST_MONTHS,
   Expense,
   expenseInCycle,
   HouseholdTransfer,
@@ -43,6 +49,8 @@ export class PaycheckService {
   private debts = inject(DebtService);
   private goals = inject(SavingsGoalService);
   private shortTermGoals = inject(ShortTermGoalService);
+  private settings = inject(UserSettingsService);
+  private history = inject(PayHistoryService);
 
   private today = signal(new Date());
   private correctionsData = signal<PayCorrection[]>([]);
@@ -61,9 +69,15 @@ export class PaycheckService {
   ready = computed(() =>
     this.recordsLoaded() && this.expenses.loaded() && this.incomeSources.loaded()
     && this.debts.loaded() && this.household.detailLoaded()
-    && this.goals.loaded() && this.shortTermGoals.loaded()
+    && this.goals.loaded() && this.shortTermGoals.loaded() && this.settings.loaded()
     && (!this.household.household() || this.goals.householdLoaded())
   );
+
+  /** Only to inform: what can be spent comes from the least of the last payments */
+  average = computed(() => {
+    const main = this.main();
+    return main && main.frequency !== 'annual' ? averagePay(main.frequency, countedRecords(this.history.records(), main)) : null;
+  });
 
   correction = computed(() => this.correctionsData().find(c =>
     c.frequency === this.cycle().frequency && c.period_start === this.cycle().start) ?? null);
@@ -98,7 +112,7 @@ export class PaycheckService {
   // ==================== Savings, set aside before showing what is left ====================
 
   /** Unfinished goals, also those without a monthly amount */
-  savings = computed<PaycheckSaving[]>(() => {
+  goalSavings = computed<PaycheckSaving[]>(() => {
     const household = this.household.household();
     const hasPartner = !!this.household.partner();
     const ofCouple = household ? this.goals.householdGoals().filter(g => g.household_id === household.id) : [];
@@ -125,24 +139,52 @@ export class PaycheckService {
 
   /** Savings the user wrote down as an expense, already inside `committed` */
   savedAsExpense = computed(() => {
-    const names = this.savings().map(s => s.name);
+    const names = this.goalSavings().map(s => s.name);
     return toCents(this.sum(i => isSavingExpense(i.expense.name, names) ? i.monthly : 0));
   });
 
   /** What the goals ask for in this cycle */
   savingsGoal = computed(() => {
-    const monthly = this.savings().reduce((sum, s) => sum + s.monthly, 0);
-    return toCents(monthlyToCycle(Math.max(0, monthly - this.savedAsExpense()), this.cycle()));
+    return toCents(monthlyToCycle(this.goalsPending() + this.emergencyMonthly(), this.cycle()));
   });
 
-  /** The same by month, never more than what is left */
+  /** What the goals ask for by month, without what is already an expense */
+  private goalsPending = computed(() =>
+    Math.max(0, this.goalSavings().reduce((sum, s) => sum + s.monthly, 0) - this.savedAsExpense())
+  );
+
+  /** What the goals take by month, never more than what is left */
   monthlySaving = computed(() => toCents(Math.min(
-    this.monthlyLeft(),
-    Math.max(0, this.savings().reduce((sum, s) => sum + s.monthly, 0) - this.savedAsExpense())
+    this.monthlyLeft(), this.goalsPending()
   )));
 
-  /** Still without a purpose, after the payments and the goals. Recommendations start here. */
+  /** After the payments and the goals. The emergency fund takes its part from here. */
   monthlyUnassigned = computed(() => toCents(this.monthlyLeft() - this.monthlySaving()));
+
+  /** The user's choice, or null if they have not chosen */
+  emergencyPct = this.settings.emergencyMonthlyPct;
+  /** What the fund needs to reach its last goal */
+  emergencyMissing = computed(() => toCents(Math.max(0,
+    Math.max(EMERGENCY_BASE_AMOUNT, EMERGENCY_LAST_MONTHS * this.monthlyExpenses()) - this.settings.emergencyCurrentSavings()
+  )));
+  emergencyFor = (pct: number) => toCents(Math.min(this.emergencyMissing(), this.monthlyUnassigned() * pct / 100));
+  emergencyMonthly = computed(() => this.emergencyFor(this.emergencyPct() ?? 0));
+
+  /** Everything that is set aside: the goals and the emergency fund */
+  savings = computed<PaycheckSaving[]>(() => {
+    const monthly = this.emergencyMonthly();
+    if (!this.emergencyPct() || !this.emergencyMissing()) return this.goalSavings();
+    return [...this.goalSavings(), {
+      id: 'emergencia',
+      name: 'Fondo de emergencia',
+      shortTerm: false,
+      emergency: true,
+      shared: false,
+      goalMonthly: monthly,
+      monthly,
+      mine: monthlyToCycle(monthly, this.cycle())
+    }];
+  });
 
   private afterPayments = computed(() => toCents(this.income() - this.committed()));
 
@@ -206,6 +248,7 @@ export class PaycheckService {
       this.debts.loadDebts(),
       this.goals.loadGoals(),
       this.shortTermGoals.loadGoals(),
+      this.settings.loadSettings(),
       this.loadHousehold(),
       this.loadRecords()
     ]);
@@ -232,7 +275,8 @@ export class PaycheckService {
       this.supabase.client.from('pay_corrections').select('*')
         .eq('user_id', access.userId).order('period_start', { ascending: false }).limit(10),
       this.supabase.client.from('household_transfers').select('*')
-        .eq('month', this.month())
+        .eq('month', this.month()),
+      this.history.load()
     ]);
 
     if (corrections.data) this.correctionsData.set(corrections.data);

@@ -201,32 +201,6 @@
   }
 }
 
-.emergency-rec {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 12px;
-  padding: 16px;
-}
-
-.rec-label {
-  display: block;
-  font-size: 0.75rem;
-  opacity: 0.8;
-  margin-bottom: 4px;
-}
-
-.rec-pct {
-  display: block;
-  font-size: 1rem;
-  font-weight: 600;
-}
-
-.rec-amount {
-  display: block;
-  font-size: 1.25rem;
-  font-weight: 700;
-  margin-top: 4px;
-}
-
 /* Plan B Stats Grid */
 .planb-stats-grid {
   display: grid;

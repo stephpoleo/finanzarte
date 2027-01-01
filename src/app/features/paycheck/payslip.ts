@@ -1,4 +1,4 @@
-import { PayFrequency, PaySchedule } from '../../models';
+import { countedRecords, IncomeSource, isMidMonth, isUniform, mergePayments, PayFrequency, Payment, PayRecord, PaySchedule, scheduleFromPayments } from '../../models';
 
 /** What the app takes from a payslip. Names, RFC and CURP are never read out of it. */
 export interface Payslip {
@@ -12,6 +12,8 @@ export interface Payslip {
   payDate: string | null;
   /** Christmas bonus and the like: not the usual payment */
   extraordinary: boolean;
+  /** The usual payment with something else inside, such as the Christmas bonus */
+  special?: boolean;
   /** Only to tell two jobs apart; it is never shown or saved */
   employer?: string;
   notes: string[];
@@ -25,6 +27,14 @@ export interface PayslipResult {
   frequency: PayFrequency | null;
   weekday: number | null;
   notes: string[];
+  /** What goes to the history if the user says yes */
+  payments: Payment[];
+  /** Payments before this date do not count */
+  historyFrom: string | null;
+  /** How many saved payments were also taken into account */
+  previous: number;
+  /** In a quincena, the other payment of the month may differ and nothing says it */
+  otherHalfMissing: boolean;
 }
 
 /** Its message is shown to the user as it is. */
@@ -91,6 +101,7 @@ export function readPayslipXml(text: string): Payslip {
     ...(SAT_FREQUENCIES[all('Receptor', payroll)[0]?.getAttribute('PeriodicidadPago') ?? ''] ?? { frequency: null }),
     payDate,
     extraordinary: payroll.getAttribute('TipoNomina') === 'E',
+    special: special.size > 0,
     employer: all('Emisor').map(e => e.getAttribute('Rfc')).find(Boolean) ?? undefined,
     notes
   };
@@ -266,7 +277,8 @@ export function readPayslipPdf(rows: Row[]): Payslip {
   const payrollType = valueOf(rows, /\btipo\s+(de\s+)?nomina\b/, value => /^(o|e)\b|^(extra)?ordinaria/.test(value) ? value[0] : null);
   const notes: string[] = [];
   if (/vales?\s+(de\s+|para\s+)?despensa/.test(text)) notes.push('Tu recibo menciona vales de despensa. Si no llegan a tu cuenta, corrige el monto.');
-  if (/aguinaldo|prima vacacional|reparto de utilidades|\bptu\b/.test(text)) notes.push('Este recibo menciona un pago especial, como aguinaldo. Revisa que el monto sea lo que cobras siempre.');
+  const specialPay = /aguinaldo|prima vacacional|reparto de utilidades|\bptu\b/;
+  if (specialPay.test(text)) notes.push('Este recibo menciona un pago especial, como aguinaldo. Revisa que el monto sea lo que cobras siempre.');
 
   const payslip: Payslip = {
     source: 'pdf',
@@ -274,6 +286,7 @@ export function readPayslipPdf(rows: Row[]): Payslip {
     ...(code ? SAT_FREQUENCIES[code] : { frequency: null }),
     payDate: valueOf(rows, /\bfecha\s+(de\s+|del\s+)?(pago|deposito)\b/, value => datesIn(value.slice(0, 24))[0] ?? null),
     extraordinary: payrollType === 'e' || /\bnomina\s+extraordinaria\b/.test(text),
+    special: !!valueOf(rows, specialPay, parseMoney),
     notes
   };
   if (payslip.amount === null && !payslip.frequency && !payslip.otherFrequency && !payslip.extraordinary)
@@ -283,49 +296,76 @@ export function readPayslipPdf(rows: Row[]): Payslip {
 
 // ==================== How the user gets paid ====================
 
-/** Paydays near the 15th. The rest are the payment at the end of the month. */
-const isMidMonth = (payDate: string) => { const day = Number(payDate.slice(8)); return day >= 8 && day <= 22; };
-const isUniform = (amounts: number[]) => Math.max(...amounts) - Math.min(...amounts) < 1;
-
-/** Joins one or several payslips into a single answer. */
-export function toPaySchedule(all: Payslip[]): PayslipResult {
+/** Joins one or several payslips, and the payments saved before, into a single answer. */
+export function toPaySchedule(all: Payslip[], source?: IncomeSource | null, records: PayRecord[] = []): PayslipResult {
   const usual = all.filter(p => !p.extraordinary);
   if (!usual.length)
     throw new PayslipError('Este recibo es de un pago extraordinario, como aguinaldo o un bono. Sube uno de tu pago normal.');
   // The XML and the PDF of the same payment: the XML is exact
   const xmlDates = usual.filter(p => p.source === 'xml').map(p => p.payDate);
-  const payslips = usual.filter(p => p.source === 'xml' || !xmlDates.length || (p.payDate && !xmlDates.includes(p.payDate)));
+  const different = usual.filter(p => p.source === 'xml' || !xmlDates.length || (p.payDate && !xmlDates.includes(p.payDate)));
 
-  if (new Set(payslips.map(p => p.employer).filter(Boolean)).size > 1)
+  if (new Set(different.map(p => p.employer).filter(Boolean)).size > 1)
     throw new PayslipError('Estos recibos son de dos empresas. Sube solo los de tu trabajo principal.');
-  const other = payslips.find(p => p.otherFrequency)?.otherFrequency;
+  const other = different.find(p => p.otherFrequency)?.otherFrequency;
   if (other) throw new PayslipError(`Te pagan ${other} y todavía no calculamos ese ritmo. Elige tú lo más parecido.`);
-  const frequencies = new Set(payslips.map(p => p.frequency).filter(f => f !== null));
+  const frequencies = new Set(different.map(p => p.frequency).filter(f => f !== null));
   if (frequencies.size > 1)
     throw new PayslipError('Estos recibos tienen ritmos de pago distintos. Sube solo los más recientes.');
-
   const [frequency = null] = frequencies;
-  const latest = payslips.map(p => p.payDate).filter(d => d !== null).sort().at(-1);
+
+  // A payment with a bonus says nothing about the usual one, unless it is all there is
+  const plainOnes = different.filter(p => !p.special);
+  const payslips = plainOnes.length ? plainOnes : different;
+  const dates = payslips.map(p => p.payDate).filter(d => d !== null).sort();
+  const payments: Payment[] = plainOnes.filter(p => p.payDate && p.amount).map(p => ({ pay_date: p.payDate!, amount: p.amount! }));
+
+  const sameRhythm = source && source.frequency === frequency ? source : null;
+  // Adding an older payment brings back the ones after it
+  const from = sameRhythm ? sameRhythm.pay_history_from && [sameRhythm.pay_history_from, ...dates].sort()[0] : dates[0];
+  const history = source && frequency ? countedRecords(records, { ...source, frequency, pay_history_from: from }) : [];
+  if (!plainOnes.length && history.length)
+    throw new PayslipError('Este pago incluye algo que no cobras siempre, como aguinaldo. No cambia lo que ya sabemos de tu sueldo.');
+
   const result: PayslipResult = {
     amount: null,
     monthEndAmount: null,
     varies: false,
     frequency,
-    weekday: frequency === 'weekly' && latest ? new Date(latest + 'T12:00:00').getDay() : null,
-    notes: [...new Set(payslips.flatMap(p => p.notes))]
+    weekday: frequency === 'weekly' && dates.length ? new Date(dates.at(-1) + 'T12:00:00').getDay() : null,
+    notes: [...new Set(payslips.flatMap(p => p.notes))],
+    payments,
+    historyFrom: from ?? null,
+    previous: 0,
+    otherHalfMissing: frequency === 'biweekly' && payslips.length === 1
   };
+  if (plainOnes.length < different.length && plainOnes.length)
+    result.notes.push('No contamos el recibo que incluye algo especial, como aguinaldo.');
 
   const amounts = payslips.map(p => p.amount).filter(a => a !== null);
-  if (amounts.length < payslips.length) return result;
-  if (isUniform(amounts)) return { ...result, amount: Math.min(...amounts) };
-
-  if (frequency === 'biweekly' && payslips.every(p => p.payDate)) {
-    const half = (mid: boolean) => payslips.filter(p => isMidMonth(p.payDate!) === mid).map(p => p.amount!);
-    const [mid, end] = [half(true), half(false)];
-    if (mid.length && end.length && isUniform(mid) && isUniform(end))
-      return { ...result, amount: Math.min(...mid), monthEndAmount: Math.min(...end) };
+  if (amounts.length < payslips.length) return { ...result, payments: [] };
+  if (!frequency || payments.length < payslips.length) {
+    if (frequency && dates.length < payslips.length) result.notes.push('Falta la fecha en un recibo, así que ese pago no se guarda en tu historial.');
+    return { ...result, amount: Math.min(...amounts), varies: !isUniform(amounts) };
   }
-  return { ...result, amount: Math.min(...amounts), varies: true };
+
+  const pool = mergePayments<Payment>(frequency, history, payments);
+  const replaced = history.filter(h => !pool.includes(h));
+  if (replaced.length) result.notes.push('Ya tenías guardado ese pago: lo cambiamos por este, no se cuenta dos veces.');
+  const before = history.filter(h => pool.includes(h)).map(h => h.amount);
+  if (before.length && payments.some(p => p.amount > 1.5 * Math.min(...before)))
+    result.notes.push('Este pago es bastante mayor a los otros. Si incluye un bono, no lo agregues.');
+
+  const schedule = scheduleFromPayments(frequency, pool, sameRhythm);
+  return {
+    ...result,
+    amount: schedule.amount,
+    monthEndAmount: schedule.month_end_amount ?? null,
+    varies: !!schedule.is_variable,
+    previous: before.length,
+    otherHalfMissing: frequency === 'biweekly' && payslips.length === 1 && schedule.month_end_amount == null
+      && new Set(pool.map(p => isMidMonth(p.pay_date))).size === 1
+  };
 }
 
 /** Complete enough to save after a "yes". */

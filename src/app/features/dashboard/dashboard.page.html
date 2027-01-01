@@ -106,13 +106,12 @@
     }
 
     @if (activeTab === 'emergencia') {
-      <app-emergencia-tab [emergencyAvailableSavings]="emergencyAvailableSavings">
+      <app-emergencia-tab>
       </app-emergencia-tab>
     }
 
     @if (activeTab === 'ahorros') {
       <app-ahorros-tab
-        [emergencyRecommendedPct]="emergencyRecommendedPct"
         (navigateToInversiones)="navigateToTab('inversiones')">
       </app-ahorros-tab>
     }

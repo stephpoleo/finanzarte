@@ -37,7 +37,6 @@ import { SavingsGoalService } from '../../core/services/savings-goal.service';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { InvestmentService } from '../../core/services/investment.service';
 import { UserSettingsService } from '../../core/services/user-settings.service';
-import { EMERGENCY_MILESTONES } from '../../models';
 import { CancellableExpenseService } from '../../core/services/cancellable-expense.service';
 import { ShortTermGoalService } from '../../core/services/short-term-goal.service';
 import { HouseholdService } from '../../core/services/household.service';
@@ -186,25 +185,6 @@ export class DashboardPage implements OnInit {
       this.household.viewMode.set('personal');
     }
     this.activeTab = tab;
-  }
-
-  get emergencyAvailableSavings(): number {
-    return this.paycheck.monthlyUnassigned();
-  }
-
-  // Emergency fund allocation driven by EMERGENCY_MILESTONES so all tabs agree
-  // on what counts as "complete" (the final 24-month milestone).
-  get emergencyRecommendedPct(): number {
-    const currentSavings = this.userSettings.emergencyCurrentSavings();
-    const monthlyExpenses = this.paycheck.monthlyExpenses() || 1;
-
-    if (currentSavings < 10000) return 100;
-
-    const monthsCovered = currentSavings / monthlyExpenses;
-    for (const m of EMERGENCY_MILESTONES) {
-      if (monthsCovered < m.months) return m.recommendedPercentage;
-    }
-    return 0; // Final milestone reached
   }
 
   goToPaycheck(): void {
