@@ -39,6 +39,7 @@ import { SavingsGoalService } from '../../../../core/services/savings-goal.servi
 import { UserSettingsService } from '../../../../core/services/user-settings.service';
 import { HouseholdService } from '../../../../core/services/household.service';
 import { DebtService } from '../../../../core/services/debt.service';
+import { PaycheckService } from '../../../../core/services/paycheck.service';
 import { CurrencyMxnPipe } from '../../../../shared/pipes/currency-mxn.pipe';
 import { AmountInputDirective } from '../../../../shared/directives/amount-input.directive';
 import {
@@ -128,6 +129,7 @@ export class PresupuestoTabComponent implements OnInit {
     public userSettings: UserSettingsService,
     public household: HouseholdService,
     public debts: DebtService,
+    public paycheck: PaycheckService,
     private confirmDelete: ConfirmDeleteService
   ) {
     addIcons({

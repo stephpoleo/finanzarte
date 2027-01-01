@@ -532,7 +532,7 @@
       <span>Te queda al mes</span>
     </div>
     <div class="banner-amount">{{ availableSavings | currencyMxn }}</div>
-    <div class="banner-rate">{{ savingsRate | number:'1.0-0' }}% de tu ingreso</div>
+    <div class="banner-rate">{{ savingsRate | number:'1.0-0' }}% de tu ingreso{{ paycheck.savesSomething() ? ', antes de ahorrar' : '' }}</div>
   </div>
 
   <!-- Charts Card -->

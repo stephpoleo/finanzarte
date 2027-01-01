@@ -4,7 +4,7 @@ import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 import { PayScheduleComponent } from './pay-schedule.component';
 import { QuickExpenseComponent } from './quick-expense.component';
 
-/** Three questions, once, and the app can tell what is left to spend. */
+/** Three questions, once, and the app can tell what is left. */
 @Component({
   selector: 'app-first-steps',
   standalone: true,
@@ -25,7 +25,7 @@ import { QuickExpenseComponent } from './quick-expense.component';
           </ul>
         }
         <app-quick-expense />
-        <button type="button" class="primary-btn" (click)="finished.emit()">Ver cuánto puedo gastar</button>
+        <button type="button" class="primary-btn" (click)="finished.emit()">Ver cuánto me queda</button>
       }
     </section>
   `,

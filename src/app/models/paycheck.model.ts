@@ -46,6 +46,21 @@ export interface PaycheckItem {
   paidByMe: boolean;
 }
 
+/** An unfinished goal and what the user sets aside for it every month. */
+export interface PaycheckSaving {
+  id: string;
+  name: string;
+  /** Goals with a date live in their own table */
+  shortTerm: boolean;
+  shared: boolean;
+  /** What the goal says, for both people if it is shared */
+  goalMonthly: number;
+  /** The user's part of the month */
+  monthly: number;
+  /** The user's part in the current pay cycle */
+  mine: number;
+}
+
 /** Same number of weeks in a month as INCOME_FREQUENCIES */
 const WEEKS_PER_MONTH = 4.33;
 const FRIDAY = 5;
@@ -119,6 +134,14 @@ export function expenseInCycle(expense: Expense, cycle: PayCycle): number {
   const period = expense.pay_period ?? 'both';
   if (!cycle.half || period === 'both') return monthlyToCycle(expense.amount, cycle);
   return period === cycle.half ? expense.amount : 0;
+}
+
+/** Ignores capital letters, accents and outer spaces */
+const plain = (text: string) => text.trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Some people write their saving down as an expense: it must not count twice. */
+export function isSavingExpense(name: string, goalNames: string[]): boolean {
+  return /\bahorr/.test(plain(name)) || goalNames.some(goal => plain(goal) === plain(name));
 }
 
 /** Rounds to cents the same way for both signs, so the couple sees the same figure. */

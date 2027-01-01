@@ -17,6 +17,7 @@ import { addIcons } from 'ionicons';
 import {
   arrowBackOutline,
   chevronDownOutline,
+  leafOutline,
   peopleOutline,
   walletOutline
 } from 'ionicons/icons';
@@ -24,7 +25,7 @@ import { ExpenseService } from '../../core/services/expense.service';
 import { HouseholdService } from '../../core/services/household.service';
 import { IncomeSourceService } from '../../core/services/income-source.service';
 import { PaycheckService } from '../../core/services/paycheck.service';
-import { PaycheckItem, PayPeriod } from '../../models';
+import { PaycheckItem, PaycheckSaving, PayPeriod } from '../../models';
 import { AmountInputDirective } from '../../shared/directives/amount-input.directive';
 import { CurrencyMxnPipe } from '../../shared/pipes/currency-mxn.pipe';
 import { FirstStepsComponent } from './first-steps.component';
@@ -70,7 +71,9 @@ export class PaycheckPage implements ViewWillEnter {
   addingExpense = signal(false);
   showOthers = signal(false);
   editingId = signal('');
+  editingSavingId = signal('');
   typedIncome = 0;
+  typedSaving = 0;
 
   dueNow = computed(() => this.paycheck.items().filter(i => i.mine > 0));
   /** Paid with the other payment of the month */
@@ -87,7 +90,7 @@ export class PaycheckPage implements ViewWillEnter {
   );
 
   constructor() {
-    addIcons({ arrowBackOutline, chevronDownOutline, peopleOutline, walletOutline });
+    addIcons({ arrowBackOutline, chevronDownOutline, leafOutline, peopleOutline, walletOutline });
   }
 
   ionViewWillEnter(): void {
@@ -112,6 +115,26 @@ export class PaycheckPage implements ViewWillEnter {
 
   goToSettings(): void {
     this.nav.navigateForward('/settings');
+  }
+
+  /** A goal without a monthly amount only needs that; without goals, it starts with one. */
+  startSaving(): void {
+    const goal = this.paycheck.savings()[0];
+    if (!goal) {
+      this.nav.navigateForward('/savings/add?desde=quincena');
+      return;
+    }
+    this.showWhy.set(true);
+    if (this.editingSavingId() !== goal.id) this.toggleSaving(goal);
+  }
+
+  toggleSaving(saving: PaycheckSaving): void {
+    this.typedSaving = saving.goalMonthly;
+    this.editingSavingId.update(id => id === saving.id ? '' : saving.id);
+  }
+
+  saveSaving(saving: PaycheckSaving): Promise<void> {
+    return this.save(() => this.paycheck.setMonthlySaving(saving, Number(this.typedSaving) || 0), () => this.editingSavingId.set(''));
   }
 
   editPayment(): void {
